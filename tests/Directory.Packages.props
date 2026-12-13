@@ -1,0 +1,27 @@
+<Project>
+  <!--
+    测试工程的中央包管理。
+    作用域说明：Directory.Packages.props 只对「从工程目录向上找到的第一个」生效，
+    tests/ 与 src/ 平级，所以需要各自一份；放仓库根会把 prototype/ 也管进来，
+    而那个工程的 csproj 带版本号，在 CPM 开启时会报错。
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <ItemGroup Label="测试">
+    <!--
+      用 xunit v3 而不是 v2 + VSTest。
+
+      原因不只是「更新」：v3 的测试工程是一个**可执行程序**，用 Microsoft.Testing.Platform
+      在**进程内**跑测试，不启动独立的 testhost 进程。而 VSTest 的 testhost 需要对父进程
+      调 OpenProcess，在受限令牌的沙箱里会直接被拒绝（实测 Win32Exception (5)），
+      于是 `dotnet test` 根本跑不起来。v3 没有这个环节，`dotnet run` 就能验。
+
+      也正因为跑法是 `dotnet run`，这里不需要 Microsoft.NET.Test.Sdk 与
+      xunit.runner.visualstudio —— 那两个是给 VSTest 用的。
+    -->
+    <PackageVersion Include="xunit.v3" Version="4.0.0" />
+  </ItemGroup>
+</Project>

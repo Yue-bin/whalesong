@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!--
+      net10.0-windows：被测工程在程序集级别声明了 SupportedOSPlatform("windows")，
+      测试工程不声明平台会刷一屏 CA1416。
+    -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>WhaleSong.Tests</RootNamespace>
+    <AssemblyName>WhaleSong.Tests</AssemblyName>
+    <!--
+      xunit v3 硬性要求：测试工程必须编译成可执行程序。
+      它本身就是测试运行器（MTP 进程内），所以 `dotnet run` 就是跑测试。
+    -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- xunit v3 自带 MTP 运行器，测试工程会被编译成可执行程序 -->
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WhaleSong\WhaleSong.csproj" />
+  </ItemGroup>
+</Project>
