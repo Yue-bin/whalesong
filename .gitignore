@@ -23,3 +23,6 @@ appsettings.local.json
 
 # 搜狗输入法会把 debug.log 写到「当前工作目录」，与本项目无关
 debug.log
+
+# 夜间自主执行的计划与报告：是会话产物，不是项目文件
+.sleeeeep/
