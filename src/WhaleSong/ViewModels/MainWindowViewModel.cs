@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -9,31 +10,42 @@ using CommunityToolkit.Mvvm.Input;
 using WhaleSong.Audio;
 using WhaleSong.Cache;
 using WhaleSong.Diagnostics;
+using WhaleSong.Persistence;
 using WhaleSong.Speech;
 using WhaleSong.Tts;
 
 namespace WhaleSong.ViewModels;
 
 /// <summary>
-/// 主窗口 ViewModel。只做呈现：编排逻辑在 <see cref="SpeechPipeline"/>，缓存与淘汰在 <see cref="AudioCache"/>。
+/// 主窗口 ViewModel。只做呈现与汇总：
+/// 编排在 <see cref="SpeechPipeline"/>，缓存在 <see cref="AudioCache"/>，
+/// 持久化在 <see cref="StateStore"/>，排序规则在 <see cref="ListOrdering"/>。
 ///
 /// 已确定的交互规则（需求方拍板）：
 ///   · Enter 即播放；<b>在飞请求只能有一个</b> —— 再按 Enter 就取消上一条、换成新的
 ///   · 「打断」只能清空本地播放缓冲；服务端不支持中断后续传，已计费的不退
 ///   · 超过 10,000 计费字符直接拒绝，不自动分段
 ///   · 音色每条各自可选；缓存与计费都带音色维度
-///   · 费用按折扣价展示（可切刊例价），并显示单次 / 会话累计 / **缓存省下** 三项
+///   · 费用按折扣价展示（可切刊例价），显示单次 / 会话累计 / 缓存省下三项
+///   · 置顶：不分组、排最上方、按最近置顶时间倒序、按「文本+音色」、不参与淘汰
+///   · 置顶的行缓存失效时，重放前必须弹一次预估费用确认
 /// </summary>
 public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
     private const double CollapsedHeight = 92;
     private const double ExpandedHeight = 452;
+    private const int MaxDisplayLength = 120;
 
     private readonly IAudioOutput _audio;
     private readonly ITtsClient _tts;
     private readonly AudioCache _cache;
+    private readonly StateStore _stateStore;
+    private readonly IConfirmDialog _confirm;
     private readonly SpeechPipeline _pipeline;
     private readonly DispatcherTimer _pollTimer;
+
+    private readonly List<HistoryRecord> _history = [];
+    private readonly AppState _state;
 
     private CancellationTokenSource? _inFlight;
     private int _sessionBillingChars;
@@ -77,11 +89,18 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial string CacheSummary { get; set; } = string.Empty;
 
-    public MainWindowViewModel(IAudioOutput audio, ITtsClient tts, AudioCache cache)
+    public MainWindowViewModel(
+        IAudioOutput audio,
+        ITtsClient tts,
+        AudioCache cache,
+        StateStore stateStore,
+        IConfirmDialog confirm)
     {
         _audio = audio;
         _tts = tts;
         _cache = cache;
+        _stateStore = stateStore;
+        _confirm = confirm;
 
         // 价格口径可能被设置界面改，所以用委托而不是取值快照
         _pipeline = new SpeechPipeline(tts, audio, cache, () => YuanPerTenThousandChars);
@@ -91,16 +110,18 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             new TtsVoice("stella", "海星 · 女声"),
             new TtsVoice("tide", "暗潮 · 男声"),
         ];
-
         SelectedVoice = Voices[0];
+
+        _state = _stateStore.Load();
+        _history.AddRange(_state.History);
+
         StatusText = "音频启动中…";
 
+        RebuildRows();
         RefreshBilling();
         RefreshSessionSummary();
         RefreshCacheSummary();
 
-        // 轮询把「还在说」和「会话还活着」暴露给 UI。
-        // 正式版应改成播放器的 PlaybackStopped 回调 + 音频会话事件。
         _pollTimer = new DispatcherTimer(
             TimeSpan.FromMilliseconds(120),
             DispatcherPriority.Normal,
@@ -110,23 +131,19 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     public IReadOnlyList<TtsVoice> Voices { get; }
 
-    public ObservableCollection<HistoryEntry> History { get; } = [];
+    /// <summary>界面上呈现的列表：置顶在前，其余按时间倒序。</summary>
+    public ObservableCollection<HistoryRow> Rows { get; } = [];
 
     /// <summary>计价口径。默认折扣价 1.5 元；设置里可切刊例价 3.0。</summary>
     public decimal YuanPerTenThousandChars { get; set; } = BillingEstimator.DiscountedYuanPerTenThousandChars;
 
     partial void OnInputChanged(string value) => RefreshBilling();
 
-    /// <summary>
-    /// 打开音频设备。由 App 在窗口显示后调用，不阻塞 UI。
-    /// 失败时把原因摆到状态条，而不是让整个程序崩掉。
-    /// </summary>
     public async Task StartAudioAsync()
     {
         try
         {
             await _audio.StartAsync().ConfigureAwait(true);
-            // 把合成器名字也带上：用户要能一眼看出现在听到的是真 TTS 还是占位音
             StatusText = $"音频会话已开 · {_audio.DeviceName} · {_tts.DisplayName}";
             StartupLog.Write($"音频就绪，设备=[{_audio.DeviceName}] 合成器=[{_tts.DisplayName}]");
         }
@@ -160,70 +177,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        // 「在飞只能有一个」：先取消上一条
-        _inFlight?.Cancel();
-        var cts = new CancellationTokenSource();
-        _inFlight = cts;
-
-        ErrorText = string.Empty;
-        _audio.StopAndClear(); // 打断正在播的
-        IsBusy = true;
-
-        try
-        {
-            var outcome = await _pipeline
-                .SpeakAsync(text, SelectedVoice.Id, billingChars, cts.Token)
-                .ConfigureAwait(true);
-
-            _sessionBillingChars += billingChars;
-            if (outcome.CacheHit) _sessionCostSaved += EstimateCost(billingChars);
-            else _sessionCost += outcome.CostYuan;
-
-            History.Insert(0, new HistoryEntry(
-                DateTime.Now.ToString("HH:mm:ss"),
-                TrimForDisplay(text),
-                SelectedVoice.DisplayName,
-                SelectedVoice.Id,
-                billingChars,
-                outcome.CostYuan,
-                outcome.CacheHit,
-                Cancelled: false));
-
-            RefreshSessionSummary();
-            RefreshCacheSummary();
-            IsSpeaking = true;
-        }
-        catch (OperationCanceledException)
-        {
-            // 被新的请求顶掉了。请求大概率已经发出，服务端可能已计费，
-            // 所以按估算计入累计 —— 对一个「费用估算」工具来说，少报支出比高估更糟。
-            var cost = EstimateCost(billingChars);
-            _sessionBillingChars += billingChars;
-            _sessionCost += cost;
-
-            History.Insert(0, new HistoryEntry(
-                DateTime.Now.ToString("HH:mm:ss"),
-                TrimForDisplay(text),
-                SelectedVoice.DisplayName,
-                SelectedVoice.Id,
-                billingChars,
-                cost,
-                CacheHit: false,
-                Cancelled: true));
-
-            RefreshSessionSummary();
-        }
-        catch (Exception ex)
-        {
-            ErrorText = $"合成失败：{ex.Message}";
-            StartupLog.Write("[warn] 合成失败", ex);
-        }
-        finally
-        {
-            if (ReferenceEquals(_inFlight, cts)) _inFlight = null;
-            IsBusy = false;
-            cts.Dispose();
-        }
+        await SpeakAndRecordAsync(text, SelectedVoice.Id, SelectedVoice.DisplayName, billingChars);
     }
 
     [RelayCommand]
@@ -239,6 +193,174 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         IsHistoryOpen = !IsHistoryOpen;
         WindowHeight = IsHistoryOpen ? ExpandedHeight : CollapsedHeight;
         RefreshCacheSummary();
+    }
+
+    /// <summary>
+    /// 置顶的重放入口。命中缓存就直接播（免费）；未命中要先问一句再花钱。
+    /// </summary>
+    private async Task ReplayAsync(HistoryRecord record)
+    {
+        if (!_audio.IsSessionAlive)
+        {
+            ErrorText = "音频设备还没就绪";
+            return;
+        }
+
+        var key = CacheKey.Compute(record.Text, record.VoiceId);
+
+        if (_cache.TryGet(key, out var cached) && cached.Length > 0)
+        {
+            _audio.StopAndClear();
+            _audio.Enqueue(cached);
+            IsSpeaking = true;
+            return;
+        }
+
+        var cost = EstimateCost(record.BillingChars);
+        var confirmed = await _confirm.ConfirmAsync(
+            "缓存已失效",
+            $"这条的音频缓存已经不在了（可能被 LRU 淘汰，或缓存被清空）。\n\n"
+            + $"“{DisplayText(record.Text)}”\n\n"
+            + $"重新合成将产生约 ¥{cost:F4} 的费用。要继续吗？");
+
+        if (!confirmed) return;
+
+        await SpeakAndRecordAsync(record.Text, record.VoiceId, record.VoiceDisplayName, record.BillingChars);
+    }
+
+    /// <summary>切换某条记录的置顶状态。</summary>
+    private void TogglePin(HistoryRecord record)
+    {
+        var key = ListOrdering.PairKey(record.Text, record.VoiceId);
+        var existing = _state.Pins.FirstOrDefault(p => ListOrdering.PairKey(p.Text, p.VoiceId) == key);
+
+        if (existing is not null)
+        {
+            _state.Pins.Remove(existing);
+        }
+        else
+        {
+            _state.Pins.Add(new PinRecord
+            {
+                Text = record.Text,
+                VoiceId = record.VoiceId,
+                VoiceDisplayName = record.VoiceDisplayName,
+                BillingChars = record.BillingChars,
+                PinnedUtc = DateTimeOffset.UtcNow,
+            });
+        }
+
+        Persist();
+        RebuildRows();
+    }
+
+    private async Task SpeakAndRecordAsync(string text, string voiceId, string voiceDisplayName, int billingChars)
+    {
+        // 「在飞只能有一个」：先取消上一条
+        _inFlight?.Cancel();
+        var cts = new CancellationTokenSource();
+        _inFlight = cts;
+
+        ErrorText = string.Empty;
+        _audio.StopAndClear(); // 打断正在播的
+        IsBusy = true;
+
+        try
+        {
+            var outcome = await _pipeline
+                .SpeakAsync(text, voiceId, billingChars, cts.Token)
+                .ConfigureAwait(true);
+
+            _sessionBillingChars += billingChars;
+            if (outcome.CacheHit) _sessionCostSaved += EstimateCost(billingChars);
+            else _sessionCost += outcome.CostYuan;
+
+            AppendHistory(new HistoryRecord
+            {
+                Time = DateTime.Now.ToString("HH:mm:ss"),
+                TimestampUtc = DateTimeOffset.UtcNow,
+                Text = text,
+                VoiceId = voiceId,
+                VoiceDisplayName = voiceDisplayName,
+                BillingChars = billingChars,
+                CostYuan = outcome.CostYuan,
+                CacheHit = outcome.CacheHit,
+                Cancelled = false,
+            });
+
+            IsSpeaking = true;
+        }
+        catch (OperationCanceledException)
+        {
+            // 被新的请求顶掉了。请求大概率已经发出、服务端可能已计费，
+            // 所以按估算计入累计 —— 对费用估算工具来说，少报支出比高估更糟。
+            var cost = EstimateCost(billingChars);
+            _sessionBillingChars += billingChars;
+            _sessionCost += cost;
+
+            AppendHistory(new HistoryRecord
+            {
+                Time = DateTime.Now.ToString("HH:mm:ss"),
+                TimestampUtc = DateTimeOffset.UtcNow,
+                Text = text,
+                VoiceId = voiceId,
+                VoiceDisplayName = voiceDisplayName,
+                BillingChars = billingChars,
+                CostYuan = cost,
+                CacheHit = false,
+                Cancelled = true,
+            });
+        }
+        catch (Exception ex)
+        {
+            ErrorText = $"合成失败：{ex.Message}";
+            StartupLog.Write("[warn] 合成失败", ex);
+        }
+        finally
+        {
+            if (ReferenceEquals(_inFlight, cts)) _inFlight = null;
+            IsBusy = false;
+            cts.Dispose();
+        }
+    }
+
+    private void AppendHistory(HistoryRecord record)
+    {
+        _history.Insert(0, record);
+        if (_history.Count > StateStore.MaxHistoryRecords)
+        {
+            _history.RemoveRange(StateStore.MaxHistoryRecords, _history.Count - StateStore.MaxHistoryRecords);
+        }
+
+        _state.History = _history;
+        Persist();
+        RebuildRows();
+        RefreshSessionSummary();
+        RefreshCacheSummary();
+    }
+
+    private void Persist()
+    {
+        _state.History = _history;
+        _stateStore.Save(_state);
+    }
+
+    /// <summary>按 <see cref="ListOrdering"/> 的规则重建展示集合。</summary>
+    private void RebuildRows()
+    {
+        Rows.Clear();
+
+        foreach (var (history, pin) in ListOrdering.Merge(_history, _state.Pins))
+        {
+            // 每行自带命令：闭包捕获这条记录，避免 XAML 里写 $parent 路径
+            var row = new HistoryRow(
+                history,
+                pin,
+                new AsyncRelayCommand(() => ReplayAsync(history)),
+                new RelayCommand(() => TogglePin(history)));
+
+            Rows.Add(row);
+        }
     }
 
     private void Poll()
@@ -263,8 +385,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     {
         if (!_cache.IsAvailable)
         {
-            // 缓存不可用是「降级」不是「错误」：照样能说话，只是每次都花钱。
-            // 这里必须说清楚，否则用户会以为缓存生效了却没命中。
             CacheSummary = "缓存不可用";
             return;
         }
@@ -275,8 +395,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         CacheSummary = $"缓存 {count} 条 · {usedMb:F1} / {maxMb:F0} MB";
     }
 
-    private static string TrimForDisplay(string text)
-        => text.Length <= 120 ? text : text[..120] + "…";
+    private static string DisplayText(string text)
+        => text.Length <= MaxDisplayLength ? text : text[..MaxDisplayLength] + "…";
 
     public void Dispose()
     {

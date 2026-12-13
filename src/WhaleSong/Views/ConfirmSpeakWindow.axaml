@@ -1,0 +1,34 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WhaleSong.Views.ConfirmSpeakWindow"
+        Title="确认"
+        Width="420"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Topmost="True"
+        Background="#FF17181B"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        FontSize="13">
+
+    <Border Padding="20">
+        <StackPanel Spacing="18">
+            <TextBlock x:Name="MessageText"
+                       TextWrapping="Wrap"
+                       Foreground="#E6FFFFFF"
+                       FontSize="13" />
+
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                <Button Content="取消"
+                        Click="OnCancel"
+                        MinWidth="76"
+                        Padding="14,6" />
+                <Button Content="确认重新合成"
+                        Click="OnConfirm"
+                        IsDefault="True"
+                        MinWidth="120"
+                        Padding="14,6" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

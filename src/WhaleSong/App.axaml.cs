@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using WhaleSong.Audio;
 using WhaleSong.Cache;
+using WhaleSong.Persistence;
 using WhaleSong.Security;
 using WhaleSong.Tts;
 using WhaleSong.ViewModels;
@@ -25,6 +26,8 @@ public partial class App : Application
             // 换来的只是更长的构造函数调用，不划算。
             var audio = new WasapiAudioOutput();
             var cache = AudioCache.CreateDefault();
+            var stateStore = StateStore.CreateDefault();
+            var confirm = new AvaloniaConfirmDialog();
 
             // 有 Key 就走真实接口，没有就退回本地占位音。
             // 让「没配 Key」表现为功能受限而不是启动失败：
@@ -36,7 +39,7 @@ public partial class App : Application
                 ? new ToneTtsClient(audio.SampleRate)
                 : new DeepSeekTtsClient(() => apiKey);
 
-            _viewModel = new MainWindowViewModel(audio, tts, cache);
+            _viewModel = new MainWindowViewModel(audio, tts, cache, stateStore, confirm);
 
             var window = new MainWindow { DataContext = _viewModel };
             desktop.MainWindow = window;

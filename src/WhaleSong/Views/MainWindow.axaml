@@ -46,6 +46,21 @@
             <Setter Property="Background" Value="#3DFFFFFF" />
         </Style>
 
+        <!-- 历史行里的极小按钮（置顶 / 重放）：透明底，只有悬停时才有一点反馈 -->
+        <Style Selector="Button.pin">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.pin:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#1FFFFFFF" />
+        </Style>
+
         <!-- 输入框：去边框、贴合深色底 -->
         <Style Selector="TextBox.plain">
             <Setter Property="Background" Value="#12FFFFFF" />
@@ -211,29 +226,59 @@
                     </DockPanel>
 
                     <ScrollViewer MaxHeight="300">
-                        <ItemsControl ItemsSource="{Binding History}">
+                        <ItemsControl ItemsSource="{Binding Rows}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:HistoryEntry">
-                                    <!-- 一条记录：左时间 / 右元信息 / 中间正文吃掉剩余 -->
-                                    <DockPanel Margin="0,4" LastChildFill="True">
+                                <DataTemplate x:DataType="vm:HistoryRow">
+                                    <!-- 一行：最左置顶按钮，其右（仅置顶行）重放按钮，然后时间、正文、右侧元信息 -->
+                                    <DockPanel Margin="0,3" LastChildFill="True">
+
+                                        <Button DockPanel.Dock="Left"
+                                                Classes="pin"
+                                                Command="{Binding TogglePinCommand}"
+                                                ToolTip.Tip="置顶 / 取消置顶">
+                                            <Panel>
+                                                <ic:FluentIcon Icon="Pin"
+                                                               IconVariant="Filled"
+                                                               IconSize="Size12"
+                                                               Foreground="#FF3DDC97"
+                                                               IsVisible="{Binding IsPinned}" />
+                                                <ic:FluentIcon Icon="Pin"
+                                                               IconVariant="Regular"
+                                                               IconSize="Size12"
+                                                               Foreground="#4DFFFFFF"
+                                                               IsVisible="{Binding IsNotPinned}" />
+                                            </Panel>
+                                        </Button>
+
+                                        <Button DockPanel.Dock="Left"
+                                                Classes="pin"
+                                                Command="{Binding PlayCommand}"
+                                                IsVisible="{Binding IsPinned}"
+                                                ToolTip.Tip="重放（命中缓存则免费；失效会先问你）"
+                                                Margin="2,0,0,0">
+                                            <ic:FluentIcon Icon="Play"
+                                                           IconVariant="Filled"
+                                                           IconSize="Size10"
+                                                           Foreground="#D9FFFFFF" />
+                                        </Button>
+
                                         <TextBlock DockPanel.Dock="Left"
                                                    Text="{Binding Time}"
                                                    FontSize="11"
                                                    Foreground="#5AFFFFFF"
                                                    Width="62"
+                                                   Margin="8,0,0,0"
                                                    VerticalAlignment="Center" />
 
                                         <StackPanel DockPanel.Dock="Right"
                                                     Orientation="Horizontal"
                                                     Spacing="12"
                                                     VerticalAlignment="Center">
-                                            <!-- 缓存命中：绿色小标签 -->
                                             <TextBlock Text="缓存"
                                                        IsVisible="{Binding CacheHit}"
                                                        FontSize="10"
                                                        Foreground="#FF3DDC97"
                                                        VerticalAlignment="Center" />
-                                            <!-- 被新的请求顶掉：琥珀色小标签 -->
                                             <TextBlock Text="已取消"
                                                        IsVisible="{Binding Cancelled}"
                                                        FontSize="10"
