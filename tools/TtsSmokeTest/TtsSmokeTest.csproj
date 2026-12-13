@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    手工冒烟测试（MANUAL SMOKE TEST），不是单元测试。
+    它要打真实网络、花真钱，所以不进 CI 的默认流程。
+
+    用途：验证 DeepSeekTtsClient 的 HTTP 路径真的能跑通。
+    这条路径在沙箱里无法验证：受限令牌拿不到 Schannel 凭证，TLS 出站必失败。
+
+    跑法：
+      1. 设置环境变量 DEEPSEEK_API_KEY
+      2. 在本目录执行 dotnet run
+
+    注意：本工程不继承 src/Directory.Packages.props（那是正式工程的中央包管理），
+    但它也不需要任何 NuGet 包，只用 BCL 与对正式工程的 ProjectReference。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!--
+      用 net10.0-windows 而不是 net10.0：本工具引用了 Windows 专用的 WhaleSong 工程，
+      声明 TFM 平台后 CA1416 自然消失，不必在代码里堆 SupportedOSPlatform 特性。
+    -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>TtsSmokeTest</AssemblyName>
+    <RootNamespace>WhaleSong.SmokeTest</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WhaleSong\WhaleSong.csproj" />
+  </ItemGroup>
+</Project>
