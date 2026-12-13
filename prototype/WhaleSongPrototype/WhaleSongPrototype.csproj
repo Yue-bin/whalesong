@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    一次性原型 / THROWAWAY PROTOTYPE
+    目的：① 看「置顶小条 + 可展开历史」这个形态顺不顺手
+          ② 验证 OOPZ「更多音源」能不能把本进程的声音传给频道里其他人
+    它不会进 main 分支的最终形态，验证完就该扔。
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!--
+      用 net10.0-windows 而不是 net10.0：WASAPI 与 MMDevice 全部标了
+      [SupportedOSPlatform("windows")]，声明 TFM 平台后 CA1416 才会消失 ——
+      这不是消警告，是把「本项目只支持 Windows」这个事实写进编译期契约。
+    -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>WhaleSongPrototype</RootNamespace>
+    <!-- 进程名就是 OOPZ「更多音源」列表里显示的名字，故意起得一眼能认出来 -->
+    <AssemblyName>WhaleSongPrototype</AssemblyName>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+
+    <!--
+      版本资源不是装饰。Windows 会用 exe 的 FileDescription（= AssemblyTitle）
+      作为音频会话的默认显示名，而 OOPZ 的「更多音源」列表就是按显示名展示的。
+      FileDescription 为空时，会话名可能是空字符串 —— 那样它很容易在列表里被漏掉。
+    -->
+    <AssemblyTitle>WhaleSong</AssemblyTitle>
+    <Product>WhaleSong</Product>
+    <Company>Yue-bin</Company>
+    <Description>把文字变成声音，从默认输出设备播出去</Description>
+    <Version>0.1.0</Version>
+    <FileVersion>0.1.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="NAudio" Version="3.3.0" />
+    <!--
+      矢量图标。只引 FluentIcons.Avalonia，不引 FluentIcons.Avalonia.Fluent：
+      后者在 NuGet 上最新只到 2.0.321，而前者已到 2.1.344，两个包跨版本配
+      有 API 不匹配的风险。SymbolIcon 本身继承 Foreground，尺寸自己设即可。
+    -->
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.344" />
+  </ItemGroup>
+</Project>

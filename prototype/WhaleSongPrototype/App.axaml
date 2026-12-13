@@ -1,0 +1,12 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="WhaleSongPrototype.App"
+             RequestedThemeVariant="Dark">
+    <!--
+        Avalonia 12.2.x 起，官方模板默认用 Fluent2 主题（Avalonia.Themes.Fluent2 包），
+        而不是 11.x 时代的 FluentTheme。两者并存，这里用新的。
+    -->
+    <Application.Styles>
+        <Fluent2Theme />
+    </Application.Styles>
+</Application>
