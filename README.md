@@ -1,0 +1,169 @@
+# WhaleSong 鲸歌
+
+用打字代替开麦。输入一句话，让它替你说出来——频道里的人听到的是你的声音，而你的麦克风始终是关着的。
+
+技术上它只是**一个把文字变成声音、播到系统默认输出设备的小工具**。之所以在语音聊天里能用，是因为 OOPZ 这类软件自带「按进程采集音频」的能力：你只需要在它的音源列表里选中 WhaleSong。
+
+> 本项目与 OOPZ 无任何关联，不使用它的任何私有接口，也不修改它的任何数据。
+> 它只是恰好是一个「会出声的普通程序」。
+
+---
+
+## 它怎么工作
+
+```
+文字 → DeepSeek TTS（返回 24kHz / 16-bit / 单声道 PCM）
+     → WhaleSong 播到系统默认输出设备
+     → 在 OOPZ 的「伴奏来源 → 更多音源」里选中 WhaleSong
+     → OOPZ 采集本进程音频并混进你的语音上行
+     → 频道里其他人听到
+```
+
+**不需要虚拟声卡，不需要装驱动，也不需要额外的监听方案。** 声音播到你的默认设备上，
+所以你自己也听得到（等于自带监听），同时 OOPZ 抓到的是同一路音频。
+
+自动化实测细节、五条验证结论与被排除的方案，见 [`docs/oopz-integration.md`](docs/oopz-integration.md)。
+接口事实与实测延迟、单价见 [`docs/tts-api-notes.md`](docs/tts-api-notes.md)。
+
+---
+
+## 功能
+
+- **置顶小条**：无边框、始终置顶、可拖动，开黑时不挡视野
+- **缓存**：同一句话同一音色第二次说**不花钱**，命中时历史里标绿「缓存」
+- **费用估算**：按官方规则（汉字算 2 个字符）估算单次、会话累计与缓存省下的钱
+- **历史与置顶**：说过的话可翻、可置顶；置顶的重放命中缓存则免费，缓存失效先弹确认
+- **两个音色**：海星（女声）/ 暗潮（男声），每条消息可独立选择
+- **API Key 加密**：用 Windows DPAPI 存在本机，明文不落盘
+
+---
+
+## 环境要求
+
+- **Windows 10 19044（21H2）及以上，或 Windows 11**
+  （低于 19044 时 OOPZ 不支持捕获程序音频，这条路走不通）
+- 运行 .NET 10 桌面运行时，**或**下载 self-contained 单文件包（无需装运行时）
+
+---
+
+## 使用
+
+1. 启动 WhaleSong，首次运行会自动弹出设置窗
+2. 填入 DeepSeek API Key（[平台](https://platform.deepseek.com/)获取），保存
+3. 点「试听一句」确认能出声
+4. 进 OOPZ 语音频道 → 右上角「播放伴奏」→「伴奏来源」→「更多音源」→ 选中 **WhaleSong**
+5. 回到 WhaleSong，输入一句话，按 Enter
+
+### ⚠️ 每次启动都要重选一次音源
+
+实测结论：**OOPZ 不记住「更多音源」的选择**，WhaleSong 每次重启后都要重新选一次。
+不选的表现就是「没声音」。主界面状态条会一直提示这件事。
+
+### 没声音时的排查顺序
+
+1. 看 WhaleSong 状态条：音频会话是不是活的、合成器显示的是哪一个
+2. 确认 OOPZ 里选的是 WhaleSong，而不是「全部音源」
+   （「全部音源」会把系统里所有声音一起播给频道，别选它）
+3. 调大 WhaleSong 的输出音量
+4. **以管理员模式启动 OOPZ**（官方建议）
+5. 确认 Windows 版本 ≥ 19044
+
+---
+
+## 费用
+
+官方定价：**每 10,000 计费字符 3 元**，限时折扣 1.5 元。
+计费字符的算法很关键：**一个汉字算 2 个字符**，英文字母、数字、空格算 1 个。
+
+| 场景 | 计费字符 | 折扣价 | 刊例价 |
+|---|---|---|---|
+| 一个汉字 | 2 | ¥0.0003 | ¥0.0006 |
+| 20 个汉字的短句 | 40 | ¥0.006 | ¥0.012 |
+| 100 个汉字的一段话 | 200 | ¥0.03 | ¥0.06 |
+
+- 界面上的估算**按原文**计算。服务端有一个 `filter_markdown` 参数（默认开启）会在朗读前去掉 Markdown，
+  但官方没有说明计费发生在过滤前还是过滤后，所以估算结果**系统性偏高**，不会低估。
+- 单次请求上限 **10,000 计费字符**（约 5,000 汉字），超出会被本地直接拒绝，不做自动分段。
+- 缓存命中不产生任何费用。
+
+---
+
+## 已知限制
+
+- **仅支持 Windows**：音频栈依赖 WASAPI
+- **首音延迟约 2.3 秒**：用的是整段同步合成（实测 75 计费字符的句子返回 8.24 秒音频、耗时 2,260 ms）。
+  要更快就得上 WebSocket 流式接口，那是另一轮工作
+- **不支持调节语速**，也**不支持中断后续传**——「停止」只是丢弃本地缓冲，服务端已计费的部分不退
+- **音质天花板是「语音」**：OOPZ 频道默认 64 kbps，别期待 Hi-Fi
+- **接收方看不出你在播报**：OOPZ 没有「正在说话」绿点，也没有伴奏标识
+- 界面目前只有深色主题
+
+---
+
+## 数据存在哪
+
+全部在 `%LOCALAPPDATA%\WhaleSong\`：
+
+| 文件 | 内容 | 说明 |
+|---|---|---|
+| `apikey.bin` | API Key | DPAPI 加密，只有本机本账户能解开；换机器要重填 |
+| `cache\*.pcm` + `index.json` | 音频缓存 | 上限 200 MB，按 LRU 淘汰；删掉只是下次要重新花钱 |
+| `state.json` | 历史、置顶、设置 | 可手工删；首次运行引导标记也存在这里 |
+
+缓存与状态文件的读写都是**故障软降级**的：目录不可写时只影响加速，不打断播报。
+
+---
+
+## 从源码构建
+
+```powershell
+git clone <repo>
+cd whale-song
+dotnet build WhaleSong.sln -c Release
+```
+
+跑起来：
+
+```powershell
+dotnet run --project src/WhaleSong/WhaleSong.csproj
+```
+
+跑测试：
+
+```powershell
+dotnet run --project tests/WhaleSong.Tests/WhaleSong.Tests.csproj
+```
+
+测试工程是 xunit v3 的可执行程序（Microsoft.Testing.Platform 进程内运行），
+不用 `dotnet test`——它不经过 VSTest 的 testhost。
+
+### 目录结构
+
+| 路径 | 内容 |
+|---|---|
+| `src/WhaleSong/` | 主程序 |
+| `src/WhaleSong/Audio/` | WASAPI 播放层 |
+| `src/WhaleSong/Tts/` | TTS 客户端与计费估算 |
+| `src/WhaleSong/Cache/` | 磁盘 LRU 缓存 |
+| `src/WhaleSong/Speech/` | 播报编排（查缓存 → 合成 → 写缓存 → 播放） |
+| `src/WhaleSong/Persistence/` | 历史与置顶的持久化 |
+| `src/WhaleSong/Security/` | API Key 的 DPAPI 存储 |
+| `tests/WhaleSong.Tests/` | 单元测试 |
+| `tools/TtsSmokeTest/` | 手工冒烟测试（会真实花费，不进 CI） |
+| `tools/extract-release-notes.ps1` | 从 CHANGELOG 截取 Release note |
+| `prototype/` | 一次性原型，验证完即删（结论已归档） |
+
+### 发版
+
+版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)，提交信息遵循
+[约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)。
+
+发版流程：先在 `CHANGELOG.md` 顶部写好 `## [x.y.z]` 小节，再打 `vx.y.z` 的 tag。
+CI 会自动跑测试、编译两种包、并**从 CHANGELOG 截取该版本的 Release note**——
+不再手写第二份。
+
+---
+
+## 许可
+
+[MIT](LICENSE) © 2026 Yue-bin
