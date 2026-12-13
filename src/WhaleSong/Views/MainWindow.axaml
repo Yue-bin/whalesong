@@ -8,7 +8,6 @@
         d:DesignWidth="820" d:DesignHeight="452"
         x:Class="WhaleSong.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Icon="/Assets/avalonia-logo.ico"
         Title="WhaleSong"
         Width="820"
         Height="{Binding WindowHeight}"
@@ -85,24 +84,20 @@
                        LastChildFill="True"
                        PointerPressed="OnBarPointerPressed">
 
-                <Border DockPanel.Dock="Left"
-                        Width="26" Height="26"
-                        CornerRadius="8"
-                        VerticalAlignment="Center"
-                        Margin="0,0,11,0">
-                    <Border.Background>
-                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                            <GradientStop Color="#4F8DFF" Offset="0" />
-                            <GradientStop Color="#A06BFF" Offset="1" />
-                        </LinearGradientBrush>
-                    </Border.Background>
-                    <ic:FluentIcon Icon="Speaker2"
-                                   IconVariant="Filled"
-                                   IconSize="Size16"
-                                   Foreground="White"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" />
-                </Border>
+                <!--
+                  鲸鱼 emoji 作标识。
+                  2026-12-14 决定：先用 emoji，因为自绘的两版矢量图标都不如它好认
+                  （v1 像鱼、v2 勉强是鲸）。正式 logo 待定，届时同时替换这里与窗口图标。
+
+                  FontFamily 显式写 Segoe UI Emoji：窗口继承的是中文字体栈，
+                  不指定的话会依赖字体回退，换机器可能变成一个方框。
+                -->
+                <TextBlock DockPanel.Dock="Left"
+                           Text="🐋"
+                           FontFamily="Segoe UI Emoji"
+                           FontSize="19"
+                           VerticalAlignment="Center"
+                           Margin="1,0,10,0" />
 
                 <StackPanel DockPanel.Dock="Right"
                             Orientation="Horizontal"
