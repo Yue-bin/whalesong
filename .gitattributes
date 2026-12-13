@@ -1,0 +1,20 @@
+# 换行策略
+#
+# 为什么必须声明：仓库里有 .cmd（cmd.exe 对 LF 的批处理解析不可靠）
+# 与 .axaml/.cs（应当统一 LF）。不声明的话，Windows 上的 core.autocrlf
+# 会让不同贡献者提交出不同的字节，diff 里满地是换行噪音。
+
+* text=auto eol=lf
+
+# 批处理必须是 CRLF，否则 cmd.exe 可能解析出错
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# PowerShell 脚本用 CRLF（兼容 Windows PowerShell 5.1 的部分场景）
+*.ps1 text eol=crlf
+
+# 二进制，不要做换行转换
+*.png binary
+*.ico binary
+*.jpg binary
+*.wav binary

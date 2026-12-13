@@ -1,0 +1,25 @@
+# .NET 构建产物
+bin/
+obj/
+*.user
+*.suo
+
+# IDE
+.vs/
+.idea/
+*.DotSettings.user
+
+# 一次性原型用的临时还原目录（本项目只提权 restore 过一次包，不需要长期保留）
+.spike-restore/
+
+# 发布产物
+publish/
+artifacts/
+
+# 本地缓存与密钥（务必不要提交）
+cache/
+*.apikey
+appsettings.local.json
+
+# 搜狗输入法会把 debug.log 写到「当前工作目录」，与本项目无关
+debug.log
