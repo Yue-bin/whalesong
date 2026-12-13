@@ -17,7 +17,11 @@ publish/
 artifacts/
 
 # 本地缓存与密钥（务必不要提交）
-cache/
+#
+# 注意这里是 /cache/ 而不是 cache/：Windows 上 Git 默认大小写不敏感，
+# 不锚定的 cache/ 会把 src/WhaleSong/Cache 这个源码目录一起吞掉。
+# 实测踩过：加了 cache/ 之后 ancestors 的缓存实现完全没进提交，仓库编不过。
+/cache/
 *.apikey
 appsettings.local.json
 
