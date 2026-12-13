@@ -1,0 +1,66 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using WhaleSong.Audio;
+using WhaleSong.Cache;
+using WhaleSong.Tts;
+
+namespace WhaleSong.Speech;
+
+/// <summary>
+/// 播报编排：查缓存 → 未命中则合成 → 写缓存 → 交给播放层。
+///
+/// 为什么单独抽出来而不是写在 ViewModel 里：
+/// 这段逻辑的三个行为（命中不花钱、未命中才调接口、命中要更新 LRU）
+/// 都是可测且必须被测的，而 ViewModel 绑着 Avalonia 的 DispatcherTimer，
+/// 单测要么拖进 headless 依赖、要么就只能靠手工验。
+///
+/// 它是无状态的：不记会话累计、不碰 UI，费用口径由构造时给的委托决定。
+/// </summary>
+public sealed class SpeechPipeline(
+    ITtsClient ttsClient,
+    IAudioOutput audioOutput,
+    AudioCache cache,
+    Func<decimal> yuanPerTenThousandChars)
+{
+    /// <summary>
+    /// 把一句话变成声音。
+    /// </summary>
+    /// <param name="text">原文（未规范化）。</param>
+    /// <param name="voiceId">音色 ID，参与缓存键。</param>
+    /// <param name="billingChars">该文本的计费字符数，用于算费用与写索引。</param>
+    /// <param name="cancellationToken">取消即放弃，不入缓存、不计费。</param>
+    /// <exception cref="OperationCanceledException">被取消。</exception>
+    public async Task<SpeechOutcome> SpeakAsync(
+        string text,
+        string voiceId,
+        int billingChars,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+
+        var key = CacheKey.Compute(text, voiceId);
+
+        // 命中：直接播，一分钱不花，同时把这条的最近访问时间刷新（LRU 依据）
+        if (cache.TryGet(key, out var cached) && cached.Length > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            audioOutput.Enqueue(cached);
+            return new SpeechOutcome(CacheHit: true, CostYuan: 0m, AudioBytes: cached.Length);
+        }
+
+        // 未命中：真花钱
+        var pcm = await ttsClient
+            .SynthesizePcmAsync(text, voiceId, cancellationToken)
+            .ConfigureAwait(false);
+
+        // 合成回来但已被取消：不入缓存（避免把半截数据固化），也不播
+        cancellationToken.ThrowIfCancellationRequested();
+
+        cache.Put(key, pcm, CacheKey.NormalizeText(text), voiceId, billingChars);
+        audioOutput.Enqueue(pcm);
+
+        var cost = BillingEstimator.EstimateYuan(billingChars, yuanPerTenThousandChars());
+        return new SpeechOutcome(CacheHit: false, CostYuan: cost, AudioBytes: pcm.Length);
+    }
+}

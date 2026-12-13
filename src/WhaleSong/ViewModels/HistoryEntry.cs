@@ -12,9 +12,12 @@ public sealed record HistoryEntry(
     string VoiceDisplayName,
     string VoiceId,
     int BillingChars,
-    decimal CostYuan)
+    decimal CostYuan,
+    bool CacheHit,
+    bool Cancelled)
 {
     public string CharsText => $"{BillingChars:N0} 字";
 
+    /// <summary>命中缓存的那条费用恒为 0；仍显示出来而不是留空白，免得看起来像没算。</summary>
     public string CostText => $"¥{CostYuan:F4}";
 }

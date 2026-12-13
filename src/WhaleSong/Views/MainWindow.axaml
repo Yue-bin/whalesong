@@ -197,11 +197,18 @@
                     BorderThickness="0,1,0,0"
                     Padding="15,11">
                 <DockPanel LastChildFill="True">
-                    <TextBlock DockPanel.Dock="Top"
-                               Text="说过的话"
-                               FontSize="11"
-                               Foreground="#7AFFFFFF"
-                               Margin="0,0,0,8" />
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left"
+                                   Text="说过的话"
+                                   FontSize="11"
+                                   Foreground="#7AFFFFFF"
+                                   VerticalAlignment="Center" />
+                        <TextBlock DockPanel.Dock="Right"
+                                   Text="{Binding CacheSummary}"
+                                   FontSize="11"
+                                   Foreground="#5AFFFFFF"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
 
                     <ScrollViewer MaxHeight="300">
                         <ItemsControl ItemsSource="{Binding History}">
@@ -220,6 +227,18 @@
                                                     Orientation="Horizontal"
                                                     Spacing="12"
                                                     VerticalAlignment="Center">
+                                            <!-- 缓存命中：绿色小标签 -->
+                                            <TextBlock Text="缓存"
+                                                       IsVisible="{Binding CacheHit}"
+                                                       FontSize="10"
+                                                       Foreground="#FF3DDC97"
+                                                       VerticalAlignment="Center" />
+                                            <!-- 被新的请求顶掉：琥珀色小标签 -->
+                                            <TextBlock Text="已取消"
+                                                       IsVisible="{Binding Cancelled}"
+                                                       FontSize="10"
+                                                       Foreground="#FFF5A524"
+                                                       VerticalAlignment="Center" />
                                             <TextBlock Text="{Binding VoiceDisplayName}"
                                                        FontSize="11"
                                                        Foreground="#5AFFFFFF"

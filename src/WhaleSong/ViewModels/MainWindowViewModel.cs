@@ -7,20 +7,22 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WhaleSong.Audio;
+using WhaleSong.Cache;
 using WhaleSong.Diagnostics;
+using WhaleSong.Speech;
 using WhaleSong.Tts;
 
 namespace WhaleSong.ViewModels;
 
 /// <summary>
-/// 主窗口 ViewModel。
+/// 主窗口 ViewModel。只做呈现：编排逻辑在 <see cref="SpeechPipeline"/>，缓存与淘汰在 <see cref="AudioCache"/>。
 ///
 /// 已确定的交互规则（需求方拍板）：
 ///   · Enter 即播放；<b>在飞请求只能有一个</b> —— 再按 Enter 就取消上一条、换成新的
 ///   · 「打断」只能清空本地播放缓冲；服务端不支持中断后续传，已计费的不退
 ///   · 超过 10,000 计费字符直接拒绝，不自动分段
-///   · 音色每条各自可选，缓存与计费都带音色维度
-///   · 费用按<b>折扣价</b>展示（<see cref="YuanPerTenThousandChars"/> 可切刊例价）
+///   · 音色每条各自可选；缓存与计费都带音色维度
+///   · 费用按折扣价展示（可切刊例价），并显示单次 / 会话累计 / **缓存省下** 三项
 /// </summary>
 public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
@@ -29,11 +31,14 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     private readonly IAudioOutput _audio;
     private readonly ITtsClient _tts;
+    private readonly AudioCache _cache;
+    private readonly SpeechPipeline _pipeline;
     private readonly DispatcherTimer _pollTimer;
 
     private CancellationTokenSource? _inFlight;
     private int _sessionBillingChars;
     private decimal _sessionCost;
+    private decimal _sessionCostSaved;
     private bool _disposed;
 
     [ObservableProperty]
@@ -69,10 +74,17 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial string SessionSummary { get; set; } = string.Empty;
 
-    public MainWindowViewModel(IAudioOutput audio, ITtsClient tts)
+    [ObservableProperty]
+    public partial string CacheSummary { get; set; } = string.Empty;
+
+    public MainWindowViewModel(IAudioOutput audio, ITtsClient tts, AudioCache cache)
     {
         _audio = audio;
         _tts = tts;
+        _cache = cache;
+
+        // 价格口径可能被设置界面改，所以用委托而不是取值快照
+        _pipeline = new SpeechPipeline(tts, audio, cache, () => YuanPerTenThousandChars);
 
         Voices =
         [
@@ -85,6 +97,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         RefreshBilling();
         RefreshSessionSummary();
+        RefreshCacheSummary();
 
         // 轮询把「还在说」和「会话还活着」暴露给 UI。
         // 正式版应改成播放器的 PlaybackStopped 回调 + 音频会话事件。
@@ -99,7 +112,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     public ObservableCollection<HistoryEntry> History { get; } = [];
 
-    /// <summary>计价口径。默认折扣价 1.5 元；切刊例价就把这里改成 3.0。</summary>
+    /// <summary>计价口径。默认折扣价 1.5 元；设置里可切刊例价 3.0。</summary>
     public decimal YuanPerTenThousandChars { get; set; } = BillingEstimator.DiscountedYuanPerTenThousandChars;
 
     partial void OnInputChanged(string value) => RefreshBilling();
@@ -147,7 +160,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        // 「在飞只能有一个」：先取消上一条。服务端可能已经计费，这钱不会退。
+        // 「在飞只能有一个」：先取消上一条
         _inFlight?.Cancel();
         var cts = new CancellationTokenSource();
         _inFlight = cts;
@@ -158,33 +171,47 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         try
         {
-            var pcm = await _tts
-                .SynthesizePcmAsync(text, SelectedVoice.Id, cts.Token)
+            var outcome = await _pipeline
+                .SpeakAsync(text, SelectedVoice.Id, billingChars, cts.Token)
                 .ConfigureAwait(true);
 
-            if (cts.Token.IsCancellationRequested) return;
-
-            _audio.Enqueue(pcm);
-
-            var cost = BillingEstimator.EstimateYuan(billingChars, YuanPerTenThousandChars);
             _sessionBillingChars += billingChars;
-            _sessionCost += cost;
+            if (outcome.CacheHit) _sessionCostSaved += EstimateCost(billingChars);
+            else _sessionCost += outcome.CostYuan;
 
-            // 音色按条记录：同一句话换音色重说，是两条独立记录
             History.Insert(0, new HistoryEntry(
                 DateTime.Now.ToString("HH:mm:ss"),
                 TrimForDisplay(text),
                 SelectedVoice.DisplayName,
                 SelectedVoice.Id,
                 billingChars,
-                cost));
+                outcome.CostYuan,
+                outcome.CacheHit,
+                Cancelled: false));
 
             RefreshSessionSummary();
+            RefreshCacheSummary();
             IsSpeaking = true;
         }
         catch (OperationCanceledException)
         {
-            // 被新的请求顶掉了，属于正常流程，不报错
+            // 被新的请求顶掉了。请求大概率已经发出，服务端可能已计费，
+            // 所以按估算计入累计 —— 对一个「费用估算」工具来说，少报支出比高估更糟。
+            var cost = EstimateCost(billingChars);
+            _sessionBillingChars += billingChars;
+            _sessionCost += cost;
+
+            History.Insert(0, new HistoryEntry(
+                DateTime.Now.ToString("HH:mm:ss"),
+                TrimForDisplay(text),
+                SelectedVoice.DisplayName,
+                SelectedVoice.Id,
+                billingChars,
+                cost,
+                CacheHit: false,
+                Cancelled: true));
+
+            RefreshSessionSummary();
         }
         catch (Exception ex)
         {
@@ -211,6 +238,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     {
         IsHistoryOpen = !IsHistoryOpen;
         WindowHeight = IsHistoryOpen ? ExpandedHeight : CollapsedHeight;
+        RefreshCacheSummary();
     }
 
     private void Poll()
@@ -219,15 +247,33 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         IsSessionAlive = _audio.IsSessionAlive;
     }
 
+    private decimal EstimateCost(int billingChars)
+        => BillingEstimator.EstimateYuan(billingChars, YuanPerTenThousandChars);
+
     private void RefreshBilling()
     {
         var chars = BillingEstimator.CountBillingChars(Input);
-        var cost = BillingEstimator.EstimateYuan(chars, YuanPerTenThousandChars);
-        BillingText = $"{chars:N0} 字 · ≈¥{cost:F4}";
+        BillingText = $"{chars:N0} 字 · ≈¥{EstimateCost(chars):F4}";
     }
 
     private void RefreshSessionSummary()
-        => SessionSummary = $"本次 ¥{_sessionCost:F4} · {_sessionBillingChars:N0} 字";
+        => SessionSummary = $"本次 ¥{_sessionCost:F4} · {_sessionBillingChars:N0} 字 · 省 ¥{_sessionCostSaved:F4}";
+
+    private void RefreshCacheSummary()
+    {
+        if (!_cache.IsAvailable)
+        {
+            // 缓存不可用是「降级」不是「错误」：照样能说话，只是每次都花钱。
+            // 这里必须说清楚，否则用户会以为缓存生效了却没命中。
+            CacheSummary = "缓存不可用";
+            return;
+        }
+
+        var count = _cache.Count;
+        var usedMb = _cache.TotalBytes / 1024.0 / 1024.0;
+        var maxMb = _cache.MaxBytes / 1024.0 / 1024.0;
+        CacheSummary = $"缓存 {count} 条 · {usedMb:F1} / {maxMb:F0} MB";
+    }
 
     private static string TrimForDisplay(string text)
         => text.Length <= 120 ? text : text[..120] + "…";
