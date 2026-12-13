@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+
+    <!--
+      TFM 用 net10.0（与官方模板一致），而不是 net10.0-windows。
+      Windows 专属性由 AssemblyInfo.cs 的 [assembly: SupportedOSPlatform("windows")]
+      在程序集级别声明 —— 这样 NAudio 那些 [SupportedOSPlatform("windows")] 的成员
+      不会刷 CA1416，同时不必屏蔽告警。
+    -->
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <RootNamespace>WhaleSong</RootNamespace>
+
+    <!--
+      版本资源不是装饰：Windows 会用 exe 的 FileDescription（= AssemblyTitle）
+      作为音频会话的默认显示名，而 OOPZ 的「更多音源」列表就是按名字展示的。
+    -->
+    <AssemblyTitle>WhaleSong</AssemblyTitle>
+    <Product>WhaleSong</Product>
+    <Company>Yue-bin</Company>
+    <Description>把文字变成声音，从系统默认输出设备播出去</Description>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <!-- 版本号统一写在 ../Directory.Packages.props（中央包管理） -->
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" />
+
+    <!-- 只在 Debug 构建里引用：发布包不该把诊断工具带出去 -->
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport">
+      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+    </PackageReference>
+
+    <PackageReference Include="FluentIcons.Avalonia" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="NAudio" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
+</Project>

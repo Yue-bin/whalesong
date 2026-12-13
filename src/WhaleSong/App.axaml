@@ -1,0 +1,22 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="WhaleSong.App"
+             xmlns:local="using:WhaleSong"
+             RequestedThemeVariant="Dark">
+    <!--
+        Avalonia 12.2 起官方模板默认用 Fluent2 主题（Avalonia.Themes.Fluent2 包），
+        不再是 11.x 时代的 FluentTheme。两者并存，本项目用新的。
+
+        RequestedThemeVariant 从模板默认的 "Default"（跟随系统）改成 "Dark"：
+        这是个开黑时浮在屏幕上的小工具，深色才不刺眼。
+        想恢复跟随系统就把它改回 "Default"。
+    -->
+
+    <Application.DataTemplates>
+        <local:ViewLocator />
+    </Application.DataTemplates>
+
+    <Application.Styles>
+        <Fluent2Theme />
+    </Application.Styles>
+</Application>

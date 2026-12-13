@@ -1,0 +1,41 @@
+<Project>
+  <!--
+    中央包管理（CPM）：所有版本号集中在这一个文件里，csproj 只写包名。
+
+    放在 src/ 而不是仓库根：
+      Directory.Packages.props 的作用域是「从工程目录向上找到的第一个」，
+      放在根目录会把上面的 prototype/ 也纳进来，而那个工程的 csproj 带版本号，
+      在 CPM 开启时会报错。原型是随时会删掉的，不该被正式工程的规则绑住。
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <ItemGroup Label="UI 框架">
+    <PackageVersion Include="Avalonia" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
+    <!-- 12.2 起的默认主题；经典 Avalonia.Themes.Fluent 仍并存，本项目用新的 -->
+    <PackageVersion Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
+    <!-- 12.x 里 Avalonia.Diagnostics 已被删除，由这个包取代 -->
+    <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
+    <PackageVersion Include="FluentIcons.Avalonia" Version="2.1.344" />
+  </ItemGroup>
+
+  <ItemGroup Label="MVVM">
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup Label="音频">
+    <PackageVersion Include="NAudio" Version="3.3.0" />
+  </ItemGroup>
+
+  <ItemGroup Label="安全">
+    <!--
+      DPAPI（CryptProtectData）不在基础库里，是独立包。
+      版本跟 .NET 主线走：本项目是 net10.0，所以用 10.0.x；
+      11.0.1 是最新稳定版但它对应 net11.0，跨大版本有 NU1202 风险。
+    -->
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
+  </ItemGroup>
+</Project>
