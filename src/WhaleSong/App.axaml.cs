@@ -28,18 +28,15 @@ public partial class App : Application
             var cache = AudioCache.CreateDefault();
             var stateStore = StateStore.CreateDefault();
             var confirm = new AvaloniaConfirmDialog();
-
-            // 有 Key 就走真实接口，没有就退回本地占位音。
-            // 让「没配 Key」表现为功能受限而不是启动失败：
-            // 界面仍然能用，状态条会写清当前用的是哪个实现。
+            var settings = new AppSettings();
             var keyStore = new ApiKeyStore();
-            var apiKey = keyStore.Load();
 
-            ITtsClient tts = apiKey is null
-                ? new ToneTtsClient(audio.SampleRate)
-                : new DeepSeekTtsClient(() => apiKey);
+            // 用 FallbackTtsClient 而不是启动时二选一：Key 可以在设置里随时填/清，
+            // 每次请求现取才能做到「填完立即生效、不用重启」。
+            ITtsClient tts = new FallbackTtsClient(() => keyStore.Load(), audio.SampleRate);
 
-            _viewModel = new MainWindowViewModel(audio, tts, cache, stateStore, confirm);
+            _viewModel = new MainWindowViewModel(
+                audio, tts, cache, stateStore, confirm, settings, keyStore);
 
             var window = new MainWindow { DataContext = _viewModel };
             desktop.MainWindow = window;

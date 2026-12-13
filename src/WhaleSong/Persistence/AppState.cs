@@ -55,6 +55,11 @@ public sealed class AppState
     public List<HistoryRecord> History { get; set; } = [];
 
     public List<PinRecord> Pins { get; set; } = [];
+
+    /// <summary>true = 按折扣价 1.5 元/万字；false = 按刊例价 3.0 元/万字。</summary>
+    public bool UseDiscountedPrice { get; set; } = true;
+
+    public string DefaultVoiceId { get; set; } = "stella";
 }
 
 /// <summary>

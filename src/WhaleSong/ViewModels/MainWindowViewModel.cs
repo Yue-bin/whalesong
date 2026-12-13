@@ -11,6 +11,7 @@ using WhaleSong.Audio;
 using WhaleSong.Cache;
 using WhaleSong.Diagnostics;
 using WhaleSong.Persistence;
+using WhaleSong.Security;
 using WhaleSong.Speech;
 using WhaleSong.Tts;
 
@@ -41,6 +42,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private readonly AudioCache _cache;
     private readonly StateStore _stateStore;
     private readonly IConfirmDialog _confirm;
+    private readonly AppSettings _settings;
+    private readonly ApiKeyStore _keyStore;
     private readonly SpeechPipeline _pipeline;
     private readonly DispatcherTimer _pollTimer;
 
@@ -94,26 +97,31 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         ITtsClient tts,
         AudioCache cache,
         StateStore stateStore,
-        IConfirmDialog confirm)
+        IConfirmDialog confirm,
+        AppSettings settings,
+        ApiKeyStore keyStore)
     {
         _audio = audio;
         _tts = tts;
         _cache = cache;
         _stateStore = stateStore;
         _confirm = confirm;
+        _settings = settings;
+        _keyStore = keyStore;
 
         // 价格口径可能被设置界面改，所以用委托而不是取值快照
         _pipeline = new SpeechPipeline(tts, audio, cache, () => YuanPerTenThousandChars);
 
-        Voices =
-        [
-            new TtsVoice("stella", "海星 · 女声"),
-            new TtsVoice("tide", "暗潮 · 男声"),
-        ];
-        SelectedVoice = Voices[0];
+        Voices = AvailableVoices;
 
         _state = _stateStore.Load();
         _history.AddRange(_state.History);
+
+        // 把落盘的设置灌回共享对象，让主窗口与设置窗口看到同一份
+        _settings.UseDiscountedPrice = _state.UseDiscountedPrice;
+        _settings.DefaultVoiceId = _state.DefaultVoiceId;
+
+        SelectedVoice = Voices.FirstOrDefault(v => v.Id == _settings.DefaultVoiceId) ?? Voices[0];
 
         StatusText = "音频启动中…";
 
@@ -129,15 +137,44 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         _pollTimer.Start();
     }
 
+    /// <summary>官方只有两个音色，没有自定义音色、没有语速参数。</summary>
+    public static IReadOnlyList<TtsVoice> AvailableVoices { get; } =
+    [
+        new TtsVoice("stella", "海星 · 女声"),
+        new TtsVoice("tide", "暗潮 · 男声"),
+    ];
+
     public IReadOnlyList<TtsVoice> Voices { get; }
 
     /// <summary>界面上呈现的列表：置顶在前，其余按时间倒序。</summary>
     public ObservableCollection<HistoryRow> Rows { get; } = [];
 
-    /// <summary>计价口径。默认折扣价 1.5 元；设置里可切刊例价 3.0。</summary>
-    public decimal YuanPerTenThousandChars { get; set; } = BillingEstimator.DiscountedYuanPerTenThousandChars;
+    /// <summary>计价口径（元 / 10,000 计费字符）。默认折扣价 1.5；设置里可切刊例价 3.0。</summary>
+    public decimal YuanPerTenThousandChars => _settings.YuanPerTenThousandChars;
 
     partial void OnInputChanged(string value) => RefreshBilling();
+
+    /// <summary>给设置窗口用的 ViewModel。窗口由 View 层创建，VM 只提供它。</summary>
+    public SettingsViewModel CreateSettingsViewModel()
+        => new(_settings, _keyStore, ApplySettings);
+
+    /// <summary>设置保存后立即生效：价格口径、默认音色、以及合成器（Key 改完不用重启）。</summary>
+    private void ApplySettings()
+    {
+        SelectedVoice = Voices.FirstOrDefault(v => v.Id == _settings.DefaultVoiceId) ?? SelectedVoice;
+
+        _state.UseDiscountedPrice = _settings.UseDiscountedPrice;
+        _state.DefaultVoiceId = _settings.DefaultVoiceId;
+        Persist();
+
+        RefreshBilling();
+        RefreshSessionSummary();
+
+        // 合成器名字可能变了（没 Key ↔ 有 Key），状态条要跟着更新
+        StatusText = _audio.IsSessionAlive
+            ? $"音频会话已开 · {_audio.DeviceName} · {_tts.DisplayName}"
+            : StatusText;
+    }
 
     public async Task StartAudioAsync()
     {

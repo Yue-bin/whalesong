@@ -163,6 +163,15 @@
                                        IconSize="Size16"
                                        Foreground="#D9FFFFFF" />
                     </Button>
+
+                    <Button Classes="icon"
+                            Click="OnSettingsClick"
+                            ToolTip.Tip="设置（API Key / 计价口径 / 默认音色）">
+                        <ic:FluentIcon Icon="Settings"
+                                       IconVariant="Regular"
+                                       IconSize="Size16"
+                                       Foreground="#D9FFFFFF" />
+                    </Button>
                 </StackPanel>
 
                 <TextBox Classes="plain"

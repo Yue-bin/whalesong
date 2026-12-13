@@ -1,0 +1,95 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:WhaleSong.ViewModels"
+        x:Class="WhaleSong.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="设置"
+        Width="480"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="#FF17181B"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        FontSize="13">
+
+    <Border Padding="22">
+        <StackPanel Spacing="20">
+
+            <!-- ============ API Key ============ -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="DeepSeek API Key" FontSize="12" Foreground="#B3FFFFFF" />
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right"
+                            Content="清除"
+                            Command="{Binding ClearKeyCommand}"
+                            Margin="8,0,0,0"
+                            Padding="12,6" />
+                    <Button DockPanel.Dock="Right"
+                            Content="保存"
+                            Command="{Binding SaveCommand}"
+                            IsDefault="True"
+                            Margin="8,0,0,0"
+                            Padding="14,6" />
+                    <TextBox Text="{Binding ApiKeyInput}"
+                             PasswordChar="•"
+                             PlaceholderText="sk-…（留空则不修改已保存的 Key）"
+                             Height="32"
+                             VerticalContentAlignment="Center"
+                             Padding="10,0" />
+                </DockPanel>
+                <TextBlock Text="Key 会用 Windows DPAPI 加密后存在本机，明文不落盘。"
+                           FontSize="11"
+                           Foreground="#66FFFFFF"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- ============ 计价口径 ============ -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="计价口径" FontSize="12" Foreground="#B3FFFFFF" />
+                <ComboBox SelectedIndex="{Binding PriceBasisIndex}"
+                          Height="32"
+                          Width="300"
+                          HorizontalAlignment="Left"
+                          VerticalContentAlignment="Center">
+                    <ComboBoxItem Content="折扣价 · 1.5 元 / 万字（限时）" />
+                    <ComboBoxItem Content="刊例价 · 3.0 元 / 万字" />
+                </ComboBox>
+                <TextBlock Text="折扣是限时的，随时可能结束；切到刊例价可以避免低估。"
+                           FontSize="11"
+                           Foreground="#66FFFFFF"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- ============ 默认音色 ============ -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="默认音色" FontSize="12" Foreground="#B3FFFFFF" />
+                <ComboBox ItemsSource="{Binding Voices}"
+                          SelectedItem="{Binding SelectedVoice}"
+                          Height="32"
+                          Width="220"
+                          HorizontalAlignment="Left"
+                          VerticalContentAlignment="Center">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TtsVoice">
+                            <TextBlock Text="{Binding DisplayName}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+
+            <!-- ============ 状态与关闭 ============ -->
+            <DockPanel LastChildFill="True" Margin="0,4,0,0">
+                <Button DockPanel.Dock="Right"
+                        Content="关闭"
+                        Click="OnClose"
+                        Padding="16,6" />
+                <TextBlock Text="{Binding StatusText}"
+                           FontSize="11"
+                           Foreground="#8AFFFFFF"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           Margin="0,0,12,0" />
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>
