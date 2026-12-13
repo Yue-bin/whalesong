@@ -60,6 +60,9 @@ public sealed class AppState
     public bool UseDiscountedPrice { get; set; } = true;
 
     public string DefaultVoiceId { get; set; } = "stella";
+
+    /// <summary>首次运行引导是否已经走过一次（只自动弹一次设置窗）。</summary>
+    public bool HasCompletedFirstRun { get; set; }
 }
 
 /// <summary>

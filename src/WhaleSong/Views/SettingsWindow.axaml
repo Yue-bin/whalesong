@@ -77,6 +77,19 @@
                 </ComboBox>
             </StackPanel>
 
+            <!-- ============ 试听 ============ -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="试听" FontSize="12" Foreground="#B3FFFFFF" />
+                <Button Content="试听一句"
+                        Command="{Binding TestSpeakCommand}"
+                        HorizontalAlignment="Left"
+                        Padding="14,6" />
+                <TextBlock Text="走完整真实链路：会命中缓存或产生一次很小的费用。听到声音就说明 Key 与音频都通了。"
+                           FontSize="11"
+                           Foreground="#66FFFFFF"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
             <!-- ============ 状态与关闭 ============ -->
             <DockPanel LastChildFill="True" Margin="0,4,0,0">
                 <Button DockPanel.Dock="Right"

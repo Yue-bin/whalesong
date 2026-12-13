@@ -9,6 +9,7 @@
         x:Class="WhaleSong.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="WhaleSong"
+        Opened="OnWindowOpened"
         Width="820"
         Height="{Binding WindowHeight}"
         Topmost="True"
@@ -205,12 +206,19 @@
                            Foreground="#7AFFFFFF"
                            VerticalAlignment="Center" />
 
-                <TextBlock Text="{Binding ErrorText}"
-                           FontSize="11"
-                           Foreground="#FFF5A524"
-                           VerticalAlignment="Center"
-                           Margin="12,0"
-                           TextTrimming="CharacterEllipsis" />
+                <StackPanel Orientation="Horizontal" Spacing="14" Margin="12,0">
+                    <TextBlock Text="{Binding ErrorText}"
+                               FontSize="11"
+                               Foreground="#FFF5A524"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding HintText}"
+                               IsVisible="{Binding IsHintVisible}"
+                               FontSize="11"
+                               Foreground="#FF6EA8FE"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
             </DockPanel>
 
             <!-- ================= 可展开历史 ================= -->

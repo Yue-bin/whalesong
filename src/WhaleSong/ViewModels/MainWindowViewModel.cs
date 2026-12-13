@@ -92,6 +92,20 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial string CacheSummary { get; set; } = string.Empty;
 
+    /// <summary>常驻的引导/提醒文案。与 <see cref="ErrorText"/> 互斥显示。</summary>
+    [ObservableProperty]
+    public partial string HintText { get; set; } = string.Empty;
+
+    /// <summary>错误优先：有错误时不显示提醒，避免两段文字挤在一行。</summary>
+    public bool IsHintVisible => HintText.Length > 0 && ErrorText.Length == 0;
+
+    partial void OnHintTextChanged(string value) => OnPropertyChanged(nameof(IsHintVisible));
+
+    partial void OnErrorTextChanged(string value) => OnPropertyChanged(nameof(IsHintVisible));
+
+    /// <summary>首次运行（既没配 Key、也没走过引导）时，由 View 层自动弹一次设置窗。</summary>
+    public bool ShouldOpenSettingsOnStartup { get; private set; }
+
     public MainWindowViewModel(
         IAudioOutput audio,
         ITtsClient tts,
@@ -123,8 +137,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         SelectedVoice = Voices.FirstOrDefault(v => v.Id == _settings.DefaultVoiceId) ?? Voices[0];
 
+        ShouldOpenSettingsOnStartup = !_state.HasCompletedFirstRun && !_keyStore.HasKey;
+
         StatusText = "音频启动中…";
 
+        RefreshHint();
         RebuildRows();
         RefreshBilling();
         RefreshSessionSummary();
@@ -156,7 +173,47 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     /// <summary>给设置窗口用的 ViewModel。窗口由 View 层创建，VM 只提供它。</summary>
     public SettingsViewModel CreateSettingsViewModel()
-        => new(_settings, _keyStore, ApplySettings);
+        => new(_settings, _keyStore, ApplySettings, SpeakSampleAsync);
+
+    /// <summary>设置里的「试听一句」：走完整真实链路（会命中缓存或真的花一次钱）。</summary>
+    private async Task<bool> SpeakSampleAsync()
+    {
+        const string sample = "你好，我是鲸歌。";
+
+        if (!_audio.IsSessionAlive)
+        {
+            ErrorText = "音频设备还没就绪";
+            return false;
+        }
+
+        await SpeakAndRecordAsync(
+            sample,
+            SelectedVoice.Id,
+            SelectedVoice.DisplayName,
+            BillingEstimator.CountBillingChars(sample))
+            .ConfigureAwait(true);
+
+        return true;
+    }
+
+    /// <summary>首次运行引导已展示过，记下来，之后不再自动弹设置窗。</summary>
+    public void MarkFirstRunCompleted()
+    {
+        if (_state.HasCompletedFirstRun) return;
+        _state.HasCompletedFirstRun = true;
+        Persist();
+    }
+
+    /// <summary>
+    /// 常驻提示。两条都来自实测结论：
+    /// 没 Key 时只能播占位音；有 Key 时**每次启动都要在 OOPZ 里重选一次音源**（B 结论）。
+    /// </summary>
+    private void RefreshHint()
+    {
+        HintText = _keyStore.HasKey
+            ? "别忘了在 OOPZ 的「伴奏来源 → 更多音源」里选一次 WhaleSong —— 实测每次启动都要重选"
+            : "还没配置 API Key：点右上角齿轮填一个，否则只能播本地占位音";
+    }
 
     /// <summary>设置保存后立即生效：价格口径、默认音色、以及合成器（Key 改完不用重启）。</summary>
     private void ApplySettings()
@@ -170,7 +227,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         RefreshBilling();
         RefreshSessionSummary();
 
-        // 合成器名字可能变了（没 Key ↔ 有 Key），状态条要跟着更新
+        // 合成器名字可能变了（没 Key ↔ 有 Key），状态条与提醒都要跟着更新
+        RefreshHint();
         StatusText = _audio.IsSessionAlive
             ? $"音频会话已开 · {_audio.DeviceName} · {_tts.DisplayName}"
             : StatusText;

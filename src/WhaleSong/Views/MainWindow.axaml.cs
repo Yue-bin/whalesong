@@ -39,13 +39,30 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 打开设置窗口。窗口由 View 层创建，ViewModel 只负责提供它的 ViewModel ——
-    /// 这样 VM 里不出现任何 Window 类型。
+    /// 首次运行自动弹一次设置窗，把「没有 Key 就什么都不会发生」这件事挡在最前面。
+    /// 只弹一次：弹之前就把标记落盘，即使用户当场关掉也不会反复骚扰。
     /// </summary>
+    private async void OnWindowOpened(object? sender, EventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel) return;
+        if (!viewModel.ShouldOpenSettingsOnStartup) return;
+
+        viewModel.MarkFirstRunCompleted();
+        await OpenSettingsAsync(viewModel);
+    }
+
     private async void OnSettingsClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel) return;
+        await OpenSettingsAsync(viewModel);
+    }
 
+    /// <summary>
+    /// 窗口由 View 层创建，ViewModel 只负责提供它的 ViewModel ——
+    /// 这样 VM 里不出现任何 Window 类型。
+    /// </summary>
+    private async System.Threading.Tasks.Task OpenSettingsAsync(MainWindowViewModel viewModel)
+    {
         try
         {
             var window = new SettingsWindow { DataContext = viewModel.CreateSettingsViewModel() };
@@ -53,7 +70,7 @@ public partial class MainWindow : Window
         }
         catch (Exception)
         {
-            // 设置窗口打不开不该影响播报；这里吞掉即可（异常会进 Avalonia 的日志）
+            // 设置窗打不开不该影响播报
         }
     }
 }
