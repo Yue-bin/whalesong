@@ -12,7 +12,7 @@
         Opened="OnWindowOpened"
         Width="820"
         Height="{Binding WindowHeight}"
-        Topmost="True"
+        Topmost="{Binding IsWindowPinned}"
         CanResize="False"
         WindowDecorations="None"
         Background="Transparent"
@@ -90,15 +90,21 @@
             BorderBrush="#26FFFFFF"
             BorderThickness="1"
             ClipToBounds="True">
-        <Grid RowDefinitions="Auto,Auto,Auto">
+        <Grid x:Name="RootGrid" RowDefinitions="Auto,Auto,Auto">
 
             <!-- ================= 常驻小条 ================= -->
-            <!-- DockPanel：左标识、右操作区、输入框吃掉剩余宽度 -->
-            <DockPanel Grid.Row="0"
-                       Height="54"
-                       Margin="12,0"
-                       LastChildFill="True"
-                       PointerPressed="OnBarPointerPressed">
+            <!--
+              用 Grid 显式分列，而不是 DockPanel。
+              实测教训：DockPanel 在这里会让「右对齐的那一组」在空间不足时溢出到窗口外
+              （截图里只看得见一个播放按钮，停止/历史/固定/设置全被推出画面）。
+              Auto,*,Auto 的语义是确定的：中间列吃剩余宽度，两侧按需索取、绝不越界。
+            -->
+            <Grid Grid.Row="0"
+                  x:Name="BarGrid"
+                  ColumnDefinitions="Auto,*,Auto"
+                  Height="54"
+                  Margin="12,0"
+                  PointerPressed="OnBarPointerPressed">
 
                 <!--
                   鲸鱼 emoji 作标识。
@@ -108,14 +114,15 @@
                   FontFamily 显式写 Segoe UI Emoji：窗口继承的是中文字体栈，
                   不指定的话会依赖字体回退，换机器可能变成一个方框。
                 -->
-                <TextBlock DockPanel.Dock="Left"
+                <TextBlock Grid.Column="0"
                            Text="🐋"
                            FontFamily="Segoe UI Emoji"
                            FontSize="19"
                            VerticalAlignment="Center"
                            Margin="1,0,10,0" />
 
-                <StackPanel DockPanel.Dock="Right"
+                <StackPanel Grid.Column="2"
+                            x:Name="ActionsPanel"
                             Orientation="Horizontal"
                             Spacing="6"
                             VerticalAlignment="Center">
@@ -150,10 +157,14 @@
                     <Button Classes="icon"
                             Command="{Binding StopCommand}"
                             ToolTip.Tip="停止（只丢弃本地缓冲，远端已计费不退）">
-                        <ic:FluentIcon Icon="Stop"
-                                       IconVariant="Filled"
-                                       IconSize="Size12"
-                                       Foreground="#F2FFFFFF" />
+                        <!--
+                          停止图标不用 FluentIcon：实测 Icon="Stop" + IconSize="Size12" 渲染不出字形
+                          （枚举名本身存在，是那个尺寸的字体缺字形）。停止按钮本来就是个方块，
+                          直接画一个，彻底不依赖图标字体。
+                        -->
+                        <Border Width="10" Height="10"
+                                CornerRadius="2"
+                                Background="#F2FFFFFF" />
                     </Button>
 
                     <Button Classes="icon"
@@ -166,6 +177,23 @@
                     </Button>
 
                     <Button Classes="icon"
+                            Command="{Binding ToggleWindowPinCommand}"
+                            ToolTip.Tip="固定窗口在最前 / 取消固定">
+                        <Panel>
+                            <ic:FluentIcon Icon="Pin"
+                                           IconVariant="Filled"
+                                           IconSize="Size16"
+                                           Foreground="#FF3DDC97"
+                                           IsVisible="{Binding IsWindowPinned}" />
+                            <ic:FluentIcon Icon="PinOff"
+                                           IconVariant="Regular"
+                                           IconSize="Size16"
+                                           Foreground="#66FFFFFF"
+                                           IsVisible="{Binding IsWindowUnpinned}" />
+                        </Panel>
+                    </Button>
+
+                    <Button Classes="icon"
                             Click="OnSettingsClick"
                             ToolTip.Tip="设置（API Key / 计价口径 / 默认音色）">
                         <ic:FluentIcon Icon="Settings"
@@ -175,54 +203,71 @@
                     </Button>
                 </StackPanel>
 
-                <TextBox Classes="plain"
+                <TextBox Grid.Column="1"
+                         Classes="plain"
                          x:Name="InputBox"
                          Text="{Binding Input}"
                          AcceptsReturn="False"
                          PlaceholderText="说点什么…（Enter 播放，再按一次打断上一条）" />
-            </DockPanel>
+            </Grid>
 
-            <!-- ================= 状态行 ================= -->
-            <DockPanel Grid.Row="1" Margin="15,0,15,9" LastChildFill="True">
+            <!-- ================= 状态区 ================= -->
+            <!--
+              两行而不是一行：实测把「会话状态 + 提示 + 会话汇总」挤在同一行时，
+              文字会互相压盖（DockPanel 的填充子项在空间不足时会溢出到右侧元素上）。
+              改成 Grid 显式分列 + 两行，长文本在星号列里截断。
+              Background="Transparent" 是为了让整片区域可命中、从而能拖动窗口。
+            -->
+            <Grid Grid.Row="1"
+                  RowDefinitions="Auto,Auto"
+                  Margin="15,0,15,9"
+                  Background="Transparent"
+                  PointerPressed="OnBarPointerPressed">
 
-                <StackPanel DockPanel.Dock="Left"
-                            Orientation="Horizontal"
-                            Spacing="7"
-                            VerticalAlignment="Center">
-                    <TextBlock Classes="dot"
+                <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0"
+                               Classes="dot"
                                Classes.alive="{Binding IsSessionAlive}"
                                Text="●"
                                FontSize="9"
-                               VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding StatusText}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,7,0" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding StatusText}"
                                FontSize="11"
                                Foreground="#7AFFFFFF"
-                               VerticalAlignment="Center" />
-                </StackPanel>
-
-                <TextBlock DockPanel.Dock="Right"
-                           Text="{Binding SessionSummary}"
-                           FontSize="11"
-                           Foreground="#7AFFFFFF"
-                           VerticalAlignment="Center" />
-
-                <StackPanel Orientation="Horizontal" Spacing="14" Margin="12,0">
-                    <TextBlock Text="{Binding ErrorText}"
-                               FontSize="11"
-                               Foreground="#FFF5A524"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding HintText}"
+                    <TextBlock Grid.Column="2"
+                               Text="{Binding SessionSummary}"
+                               FontSize="11"
+                               Foreground="#7AFFFFFF"
+                               VerticalAlignment="Center"
+                               Margin="12,0,0,0" />
+                </Grid>
+
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,3,0,0">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding HintText}"
                                IsVisible="{Binding IsHintVisible}"
                                FontSize="11"
                                Foreground="#FF6EA8FE"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-            </DockPanel>
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding ErrorText}"
+                               FontSize="11"
+                               Foreground="#FFF5A524"
+                               VerticalAlignment="Center"
+                               Margin="12,0,0,0"
+                               MaxWidth="420"
+                               TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Grid>
 
             <!-- ================= 可展开历史 ================= -->
             <Border Grid.Row="2"
+                    x:Name="HistoryPanel"
                     IsVisible="{Binding IsHistoryOpen}"
                     Background="#0AFFFFFF"
                     BorderBrush="#1AFFFFFF"
@@ -333,3 +378,7 @@
         </Grid>
     </Border>
 </Window>
+
+
+
+

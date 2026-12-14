@@ -33,8 +33,8 @@ namespace WhaleSong.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
-    private const double CollapsedHeight = 92;
-    private const double ExpandedHeight = 452;
+    private const double CollapsedHeight = 108;
+    private const double ExpandedHeight = 468;
     private const int MaxDisplayLength = 120;
 
     private readonly IAudioOutput _audio;
@@ -105,6 +105,32 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     /// <summary>首次运行（既没配 Key、也没走过引导）时，由 View 层自动弹一次设置窗。</summary>
     public bool ShouldOpenSettingsOnStartup { get; private set; }
+
+    /// <summary>
+    /// 窗口是否固定在其它窗口之上。默认固定：它是开黑时用的悬浮条，被盖住就没意义了。
+    /// 想看被它挡住的画面时可以临时取消固定。
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsWindowPinned { get; set; } = true;
+
+    public bool IsWindowUnpinned => !IsWindowPinned;
+
+    partial void OnIsWindowPinnedChanged(bool value) => OnPropertyChanged(nameof(IsWindowUnpinned));
+
+    [RelayCommand]
+    private void ToggleWindowPin() => IsWindowPinned = !IsWindowPinned;
+
+    /// <summary>
+    /// 点击穿透。开启后本窗口不再接收鼠标事件，可以直接操作它后面的窗口。
+    ///
+    /// ⚠️ 这是**单向门**：开启之后就无法在本窗口内关掉它，只能从托盘菜单切回来。
+    /// 所以托盘是这个功能的前提，不能单独提供。
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsClickThrough { get; set; }
+
+    [RelayCommand]
+    private void ToggleClickThrough() => IsClickThrough = !IsClickThrough;
 
     public MainWindowViewModel(
         IAudioOutput audio,
@@ -504,3 +530,4 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         _audio.Dispose();
     }
 }
+

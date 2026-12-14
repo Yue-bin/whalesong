@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -8,9 +9,12 @@ namespace WhaleSong.Views;
 
 public partial class MainWindow : Window
 {
+    private MainWindowViewModel? _viewModel;
+
     public MainWindow()
     {
         InitializeComponent();
+        DataContextChanged += (_, _) => AttachViewModel();
     }
 
     /// <summary>
@@ -44,17 +48,19 @@ public partial class MainWindow : Window
     /// </summary>
     private async void OnWindowOpened(object? sender, EventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel) return;
-        if (!viewModel.ShouldOpenSettingsOnStartup) return;
+        AttachViewModel();
 
-        viewModel.MarkFirstRunCompleted();
-        await OpenSettingsAsync(viewModel);
+        if (_viewModel is null) return;
+        if (!_viewModel.ShouldOpenSettingsOnStartup) return;
+
+        _viewModel.MarkFirstRunCompleted();
+        await OpenSettingsAsync(_viewModel);
     }
 
     private async void OnSettingsClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel) return;
-        await OpenSettingsAsync(viewModel);
+        if (_viewModel is null) return;
+        await OpenSettingsAsync(_viewModel);
     }
 
     /// <summary>
@@ -71,6 +77,41 @@ public partial class MainWindow : Window
         catch (Exception)
         {
             // 设置窗打不开不该影响播报
+        }
+    }
+
+    /// <summary>把 ViewModel 的状态接到窗口行为上（点击穿透需要 Win32 调用）。</summary>
+    private void AttachViewModel()
+    {
+        var incoming = DataContext as MainWindowViewModel;
+        if (ReferenceEquals(incoming, _viewModel)) return;
+
+        if (_viewModel is not null) _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+
+        _viewModel = incoming;
+
+        if (_viewModel is not null) _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+
+        ApplyClickThrough();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainWindowViewModel.IsClickThrough)) ApplyClickThrough();
+    }
+
+    private void ApplyClickThrough()
+    {
+        var enabled = _viewModel?.IsClickThrough ?? false;
+
+        // 双保险：IsHitTestVisible 管 Avalonia 自己的命中测试，
+        // 扩展样式管窗口消息是否转发给下层窗口。只设一个会出现
+        // 「能点但没反应」或「看起来透明却仍然吃掉鼠标」的半吊子状态。
+        IsHitTestVisible = !enabled;
+
+        if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } handle)
+        {
+            WindowInteraction.SetClickThrough(handle.Handle, enabled);
         }
     }
 }
