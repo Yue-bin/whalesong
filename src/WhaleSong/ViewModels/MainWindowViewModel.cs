@@ -35,7 +35,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
     private const double CollapsedHeight = 108;
     private const double ExpandedHeight = 468;
-    private const int MaxDisplayLength = 120;
 
     private readonly IAudioOutput _audio;
     private readonly ITtsClient _tts;
@@ -413,6 +412,10 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
         catch (OperationCanceledException)
         {
+            // 关闭程序时 Dispose() 也会取消在飞请求，那不该被记成一笔花费，
+            // 否则每次退出都平白多一条历史和一个费用。
+            if (_disposed) return;
+
             // 被新的请求顶掉了。请求大概率已经发出、服务端可能已计费，
             // 所以按估算计入累计 —— 对费用估算工具来说，少报支出比高估更糟。
             var cost = EstimateCost(billingChars);
@@ -517,7 +520,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     }
 
     private static string DisplayText(string text)
-        => text.Length <= MaxDisplayLength ? text : text[..MaxDisplayLength] + "…";
+        => text.Length <= HistoryRow.MaxDisplayLength
+            ? text
+            : text[..HistoryRow.MaxDisplayLength] + "…";
 
     public void Dispose()
     {

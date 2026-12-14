@@ -15,6 +15,9 @@ namespace WhaleSong.ViewModels;
 /// </summary>
 public sealed partial class HistoryRow : ObservableObject
 {
+    /// <summary>列表里显示的文本长度上限。ViewModel 的确认框也用它，避免两处各写一个数字。</summary>
+    internal const int MaxDisplayLength = 120;
+
     public HistoryRow(HistoryRecord record, PinRecord? pin, ICommand playCommand, ICommand togglePinCommand)
     {
         Record = record;
@@ -48,7 +51,9 @@ public sealed partial class HistoryRow : ObservableObject
     public string Time => Record.Time;
 
     /// <summary>列表里显示的文本（长了就截断）。</summary>
-    public string Text => Record.Text.Length <= 120 ? Record.Text : Record.Text[..120] + "…";
+    public string Text => Record.Text.Length <= MaxDisplayLength
+        ? Record.Text
+        : Record.Text[..MaxDisplayLength] + "…";
 
     public string VoiceDisplayName => Record.VoiceDisplayName;
 
@@ -59,7 +64,4 @@ public sealed partial class HistoryRow : ObservableObject
     public bool CacheHit => Record.CacheHit;
 
     public bool Cancelled => Record.Cancelled;
-
-    /// <summary>重放要用原始文本，而不是列表里裁剪过的显示文本 —— 否则缓存键会算错。</summary>
-    public string RawText => Record.Text;
 }

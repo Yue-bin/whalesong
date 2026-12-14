@@ -23,7 +23,6 @@ namespace WhaleSong;
 internal static class AppPaths
 {
     private const string FolderName = "WhaleSong";
-    private const string ProbeFileName = ".write-probe";
 
     private static readonly Lazy<string> DataDirectoryLazy = new(ResolveDataDirectory, isThreadSafe: true);
 
