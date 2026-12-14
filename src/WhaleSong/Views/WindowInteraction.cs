@@ -18,7 +18,6 @@ internal static class WindowInteraction
 {
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TRANSPARENT = 0x00000020;
-    private const int WS_EX_LAYERED = 0x00080000;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
@@ -32,13 +31,20 @@ internal static class WindowInteraction
 
         var exStyle = GetWindowLong(hWnd, GWL_EXSTYLE);
 
+        // 只动 WS_EX_TRANSPARENT，**不要碰 WS_EX_LAYERED**。
+        //
+        // 依据：本窗口用 TransparencyLevelHint="Transparent"，分层窗口样式是
+        // Avalonia 自己在管的。参照实现的写法是「开启时置两个位、关闭时清两个位」，
+        // 那个项目没有透明窗口所以没事；照搬到这里会把 Avalonia 设的 WS_EX_LAYERED
+        // 一起清掉，透明渲染就坏了。
+        // 单独置 WS_EX_TRANSPARENT 足以让窗口不参与命中测试。
         if (enabled)
         {
-            exStyle |= WS_EX_TRANSPARENT | WS_EX_LAYERED;
+            exStyle |= WS_EX_TRANSPARENT;
         }
         else
         {
-            exStyle &= ~(WS_EX_TRANSPARENT | WS_EX_LAYERED);
+            exStyle &= ~WS_EX_TRANSPARENT;
         }
 
         SetWindowLong(hWnd, GWL_EXSTYLE, exStyle);
