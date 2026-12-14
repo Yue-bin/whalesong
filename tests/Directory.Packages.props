@@ -12,16 +12,25 @@
 
   <ItemGroup Label="测试">
     <!--
-      用 xunit v3 而不是 v2 + VSTest。
+      用 xunit v3 而不是 v2 + VSTest：v3 的测试工程自身是可执行程序，
+      用 Microsoft.Testing.Platform 在进程内跑，不启 testhost，
+      因此不依赖 OpenProcess 父进程（受限环境下 VSTest 会直接被拒）。
 
-      原因不只是「更新」：v3 的测试工程是一个**可执行程序**，用 Microsoft.Testing.Platform
-      在**进程内**跑测试，不启动独立的 testhost 进程。而 VSTest 的 testhost 需要对父进程
-      调 OpenProcess，在受限令牌的沙箱里会直接被拒绝（实测 Win32Exception (5)），
-      于是 `dotnet test` 根本跑不起来。v3 没有这个环节，`dotnet run` 就能验。
-
-      也正因为跑法是 `dotnet run`，这里不需要 Microsoft.NET.Test.Sdk 与
-      xunit.runner.visualstudio —— 那两个是给 VSTest 用的。
+      版本对齐到 3.2.2 而不是最新的 4.0.0：Avalonia.Headless.XUnit 12.1.2
+      依赖 xunit.v3.extensibility.core 3.2.2，把 xunit 拉到 4.0.0 会让
+      适配器与运行时跨大版本，风险高于收益。
     -->
-    <PackageVersion Include="xunit.v3" Version="4.0.0" />
+    <PackageVersion Include="xunit.v3" Version="3.2.2" />
+
+    <!--
+      无头渲染：在测试里用 Skia 真实绘制窗口并截图。
+      UseHeadlessDrawing=false 才会走真实渲染管线，否则拿到的是空白位图。
+
+      版本必须与 Avalonia 主线一致。实测 12.1.2 配 Avalonia 12.2.1 会直接
+      TypeLoadException：12.2 给渲染接口加了 CreateStreamGeometryBuilder，
+      而 12.1.2 的 HeadlessPlatformRenderInterface 没实现它。
+    -->
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.1" />
   </ItemGroup>
 </Project>

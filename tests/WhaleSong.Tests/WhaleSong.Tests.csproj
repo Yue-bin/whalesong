@@ -20,6 +20,9 @@
   <ItemGroup>
     <!-- xunit v3 自带 MTP 运行器，测试工程会被编译成可执行程序 -->
     <PackageReference Include="xunit.v3" />
+    <!-- 无头渲染 + AvaloniaFact：用真实 Skia 绘制窗口并截图，用于布局回归 -->
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Headless.XUnit" />
   </ItemGroup>
 
   <ItemGroup>
