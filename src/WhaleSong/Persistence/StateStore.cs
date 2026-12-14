@@ -27,11 +27,8 @@ public sealed class StateStore
         _path = path;
     }
 
-    public static StateStore CreateDefault()
-        => new(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "WhaleSong",
-            "state.json"));
+    /// <summary>默认位置：由 <see cref="AppPaths"/> 解析出的可写数据目录下的 state.json。</summary>
+    public static StateStore CreateDefault() => new(AppPaths.StateFilePath);
 
     public string FilePath => _path;
 

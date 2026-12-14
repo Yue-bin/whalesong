@@ -47,14 +47,11 @@ public sealed class AudioCache
     }
 
     /// <summary>
-    /// 默认位置：<c>%LOCALAPPDATA%\WhaleSong\cache</c>。
-    /// 用 LocalApplicationData 而不是漫游目录：音频缓存没必要跟着账户漫游。
+    /// 默认位置：由 <see cref="AppPaths"/> 解析出的可写数据目录下的 cache。
+    /// 不写死 %LOCALAPPDATA%，因为进程写权限受限时那个路径会直接失败。
     /// </summary>
     public static AudioCache CreateDefault()
-        => new(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "WhaleSong",
-            "cache"));
+        => new(AppPaths.CacheDirectory);
 
     public string Directory => _directory;
 
