@@ -326,7 +326,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var key = CacheKey.Compute(record.Text, record.VoiceId);
+        // 合成器身份也进键：换了合成器（占位音 ↔ 真实接口）就不该命中旧的缓存
+        var key = CacheKey.Compute(record.Text, record.VoiceId, _tts.CacheIdentity);
 
         if (_cache.TryGet(key, out var cached) && cached.Length > 0)
         {
@@ -336,12 +337,17 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var cost = EstimateCost(record.BillingChars);
+        // 占位音不花钱，确认文案不该吓唬人说会扣费
+        var cost = _tts.IncursCost ? EstimateCost(record.BillingChars) : 0m;
+        var costLine = _tts.IncursCost
+            ? $"重新合成将产生约 ¥{cost:F4} 的费用。要继续吗？"
+            : "当前是本地占位音，不会产生费用。要继续吗？";
+
         var confirmed = await _confirm.ConfirmAsync(
             "缓存已失效",
             $"这条的音频缓存已经不在了（可能被 LRU 淘汰，或缓存被清空）。\n\n"
             + $"“{DisplayText(record.Text)}”\n\n"
-            + $"重新合成将产生约 ¥{cost:F4} 的费用。要继续吗？");
+            + costLine);
 
         if (!confirmed) return;
 

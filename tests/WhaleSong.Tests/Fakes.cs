@@ -44,6 +44,12 @@ internal sealed class FakeTtsClient : ITtsClient
 
     public string DisplayName => "Fake TTS";
 
+    /// <summary>合成器身份，进缓存键。测试里可改，用来模拟「占位音 → 真实接口」的切换。</summary>
+    public string CacheIdentity { get; set; } = "fake-tts";
+
+    /// <summary>是否会产生费用。默认 true，保持既有测试的计费断言不变。</summary>
+    public bool IncursCost { get; set; } = true;
+
     /// <summary>为 true 时模拟「请求发出后一直被取消」的行为。</summary>
     public bool DelayUntilCancelled { get; set; }
 

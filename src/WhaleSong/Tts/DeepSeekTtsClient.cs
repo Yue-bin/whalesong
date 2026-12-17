@@ -58,6 +58,12 @@ public sealed class DeepSeekTtsClient : ITtsClient, IDisposable
 
     public string DisplayName => "DeepSeek TTS";
 
+    /// <summary>真实接口的身份标识，会计入缓存键。</summary>
+    public string CacheIdentity => "deepseek-tts";
+
+    /// <summary>真实调用会产生费用。</summary>
+    public bool IncursCost => true;
+
     public async Task<byte[]> SynthesizePcmAsync(string text, string voiceId, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(text))

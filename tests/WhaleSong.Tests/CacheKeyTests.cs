@@ -12,6 +12,8 @@ namespace WhaleSong.Tests;
 /// </summary>
 public sealed class CacheKeyTests
 {
+    private const string Producer = "deepseek-tts";
+
     [Theory]
     [InlineData("  你好  ", "你好")]                 // 去首尾空白
     [InlineData("你  好", "你 好")]                   // 折叠连续半角空格
@@ -36,8 +38,8 @@ public sealed class CacheKeyTests
     [Fact]
     public void Compute_TrimsAndCollapsesEquivalentWhitespace()
     {
-        var plain = CacheKey.Compute("我马上到", "stella");
-        var padded = CacheKey.Compute("  我马上到\n", "stella");
+        var plain = CacheKey.Compute("我马上到", "stella", Producer);
+        var padded = CacheKey.Compute("  我马上到\n", "stella", Producer);
 
         Assert.Equal(plain, padded);
     }
@@ -51,8 +53,8 @@ public sealed class CacheKeyTests
     public void Compute_InternalSpaceIsSignificant()
     {
         Assert.NotEqual(
-            CacheKey.Compute("我马上到", "stella"),
-            CacheKey.Compute("我  马上到", "stella"));
+            CacheKey.Compute("我马上到", "stella", Producer),
+            CacheKey.Compute("我  马上到", "stella", Producer));
     }
 
     [Theory]
@@ -60,15 +62,17 @@ public sealed class CacheKeyTests
     [InlineData("stella", "stella ")]  // 音色 ID 不做规范化，这属于不同音色
     public void Compute_DifferentVoice_ProducesDifferentKey(string voiceA, string voiceB)
     {
-        Assert.NotEqual(CacheKey.Compute("同一句话", voiceA), CacheKey.Compute("同一句话", voiceB));
+        Assert.NotEqual(
+            CacheKey.Compute("同一句话", voiceA, Producer),
+            CacheKey.Compute("同一句话", voiceB, Producer));
     }
 
     [Fact]
     public void Compute_DifferentFormat_ProducesDifferentKey()
     {
         Assert.NotEqual(
-            CacheKey.Compute("同一句话", "stella", "pcm"),
-            CacheKey.Compute("同一句话", "stella", "wav"));
+            CacheKey.Compute("同一句话", "stella", Producer, "pcm"),
+            CacheKey.Compute("同一句话", "stella", Producer, "wav"));
     }
 
     /// <summary>
@@ -79,28 +83,42 @@ public sealed class CacheKeyTests
     public void Compute_DifferentFilterMarkdown_ProducesDifferentKey()
     {
         Assert.NotEqual(
-            CacheKey.Compute("**粗体**", "stella", filterMarkdown: true),
-            CacheKey.Compute("**粗体**", "stella", filterMarkdown: false));
+            CacheKey.Compute("**粗体**", "stella", Producer, filterMarkdown: true),
+            CacheKey.Compute("**粗体**", "stella", Producer, filterMarkdown: false));
+    }
+
+    /// <summary>
+    /// 回归：合成器身份必须进键。
+    /// 实测踩过——没配 Key 时把占位音写进缓存，配好 Key 后同一句放出来还是占位音。
+    /// </summary>
+    [Fact]
+    public void Compute_DifferentProducer_ProducesDifferentKey()
+    {
+        Assert.NotEqual(
+            CacheKey.Compute("同一句话", "stella", "tone-placeholder"),
+            CacheKey.Compute("同一句话", "stella", "deepseek-tts"));
     }
 
     [Fact]
     public void Compute_DifferentText_ProducesDifferentKey()
     {
-        Assert.NotEqual(CacheKey.Compute("你好", "stella"), CacheKey.Compute("你好吗", "stella"));
+        Assert.NotEqual(
+            CacheKey.Compute("你好", "stella", Producer),
+            CacheKey.Compute("你好吗", "stella", Producer));
     }
 
     [Fact]
     public void Compute_IsDeterministic()
     {
         Assert.Equal(
-            CacheKey.Compute("确定性", "tide"),
-            CacheKey.Compute("确定性", "tide"));
+            CacheKey.Compute("确定性", "tide", Producer),
+            CacheKey.Compute("确定性", "tide", Producer));
     }
 
     [Fact]
     public void Compute_ReturnsLowercaseHexOfExpectedLength()
     {
-        var key = CacheKey.Compute("格式检查", "stella");
+        var key = CacheKey.Compute("格式检查", "stella", Producer);
 
         Assert.Equal(32, key.Length);
         Assert.Matches(new Regex("^[0-9a-f]{32}$"), key);
@@ -111,7 +129,7 @@ public sealed class CacheKeyTests
     public void Compute_IsNotAmbiguousAcrossFieldBoundaries()
     {
         Assert.NotEqual(
-            CacheKey.Compute("ab", "c"),
-            CacheKey.Compute("a", "bc"));
+            CacheKey.Compute("ab", "c", Producer),
+            CacheKey.Compute("a", "bc", Producer));
     }
 }

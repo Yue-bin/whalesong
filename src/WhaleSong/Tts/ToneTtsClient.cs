@@ -19,6 +19,12 @@ public sealed class ToneTtsClient(int sampleRate) : ITtsClient
 
     public string DisplayName => "本地占位音（未接 TTS）";
 
+    /// <summary>与真实接口区分开：占位音和朗读绝不能互相命中缓存。</summary>
+    public string CacheIdentity => "tone-placeholder";
+
+    /// <summary>占位音不联网、不花钱，不该被记进费用统计。</summary>
+    public bool IncursCost => false;
+
     public Task<byte[]> SynthesizePcmAsync(string text, string voiceId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

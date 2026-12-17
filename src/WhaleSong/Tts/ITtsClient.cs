@@ -16,6 +16,22 @@ public interface ITtsClient
     string DisplayName { get; }
 
     /// <summary>
+    /// 这个合成器产出的音频的**身份标识**，会被算进缓存键。
+    ///
+    /// 为什么必须有它：同一段文本用不同实现合成出来的东西完全不同
+    /// （本地占位音是嘀嘀嘀，真实接口是朗读）。实测踩过：没配 Key 时听过的句子
+    /// 把占位音写进了缓存，配好 Key 之后再说同一句 → 命中缓存 → 放的还是占位音。
+    /// 把身份烙进键里，换实现就必然换键，不会串味。
+    /// </summary>
+    string CacheIdentity { get; }
+
+    /// <summary>
+    /// 这个合成器是否会产生真实费用。本地占位音为 false ——
+    /// 它一分钱不花，不该被记进费用统计（实测也踩过：占位音被按真实价格记账）。
+    /// </summary>
+    bool IncursCost { get; }
+
+    /// <summary>
     /// 合成一段文本。
     /// </summary>
     /// <param name="text">要朗读的文本。</param>

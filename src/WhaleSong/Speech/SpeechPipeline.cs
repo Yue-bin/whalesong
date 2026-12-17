@@ -39,7 +39,8 @@ public sealed class SpeechPipeline(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
 
-        var key = CacheKey.Compute(text, voiceId);
+        // producer 进键：换合成器就必然换键，占位音与真实朗读不会互相命中
+        var key = CacheKey.Compute(text, voiceId, ttsClient.CacheIdentity);
 
         // 命中：直接播，一分钱不花，同时把这条的最近访问时间刷新（LRU 依据）
         if (cache.TryGet(key, out var cached) && cached.Length > 0)
@@ -60,7 +61,10 @@ public sealed class SpeechPipeline(
         cache.Put(key, pcm, CacheKey.NormalizeText(text), voiceId, billingChars);
         audioOutput.Enqueue(pcm);
 
-        var cost = BillingEstimator.EstimateYuan(billingChars, yuanPerTenThousandChars());
+        // 占位音不产生费用，不能按真实单价记账（实测踩过：占位音被记了钱）
+        var cost = ttsClient.IncursCost
+            ? BillingEstimator.EstimateYuan(billingChars, yuanPerTenThousandChars())
+            : 0m;
         return new SpeechOutcome(CacheHit: false, CostYuan: cost, AudioBytes: pcm.Length);
     }
 }

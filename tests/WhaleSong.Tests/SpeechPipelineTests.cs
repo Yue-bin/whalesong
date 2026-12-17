@@ -99,10 +99,10 @@ public sealed class SpeechPipelineTests : IDisposable
     [Fact]
     public async Task CacheHit_RefreshesLastAccess()
     {
-        var (pipeline, _, cache) = Build();
+        var (pipeline, tts, cache) = Build();
 
         await pipeline.SpeakAsync("甲", "stella", 2, CancellationToken.None);
-        var key = CacheKey.Compute("甲", "stella");
+        var key = CacheKey.Compute("甲", "stella", tts.CacheIdentity);
 
         var before = cache.Snapshot().Single(e => e.Key == key).LastAccessUtc;
         // 用 TestContext 的取消令牌，满足 xUnit1051（测试被中止时能及时响应）
@@ -172,5 +172,52 @@ public sealed class SpeechPipelineTests : IDisposable
         Assert.False(outcome.CacheHit);
         Assert.Equal(1, tts.CallCount);
         Assert.Single(_audio.Enqueued); // 照样出声
+    }
+
+    /// <summary>
+    /// 回归测试（用户实测报障）：
+    /// 没配 Key 时先说过一句 → 占位音进了缓存 → 配好 Key 后再说同一句 →
+    /// 必须重新走真实合成，绝不能命中那条占位音的缓存。
+    /// 根因是缓存键里缺「合成器身份」这一维。
+    /// </summary>
+    [Fact]
+    public async Task SwitchingFromPlaceholderToRealClient_DoesNotReusePlaceholderCache()
+    {
+        var cache = new AudioCache(_dir);
+
+        // 第一阶段：没有 Key，占位音把这句话写进了缓存
+        var tone = new FakeTtsClient { CacheIdentity = "tone-placeholder", IncursCost = false };
+        var tonePipeline = new SpeechPipeline(tone, _audio, cache, () => BillingEstimator.DiscountedYuanPerTenThousandChars);
+        var toneOutcome = await tonePipeline.SpeakAsync("111", "stella", 3, CancellationToken.None);
+
+        Assert.False(toneOutcome.CacheHit);
+        Assert.Equal(0m, toneOutcome.CostYuan); // 占位音不花钱，不该记账
+
+        // 第二阶段：配好 Key，换成真实接口，同一句话必须真去合成
+        var real = new FakeTtsClient { CacheIdentity = "deepseek-tts", IncursCost = true };
+        var realPipeline = new SpeechPipeline(real, _audio, cache, () => BillingEstimator.DiscountedYuanPerTenThousandChars);
+        var realOutcome = await realPipeline.SpeakAsync("111", "stella", 3, CancellationToken.None);
+
+        Assert.False(realOutcome.CacheHit);
+        Assert.Equal(1, real.CallCount);
+        Assert.True(realOutcome.CostYuan > 0m);
+
+        // 反过来：真实接口的这一条不能被占位音管线命中
+        var toneAgain = await tonePipeline.SpeakAsync("111", "stella", 3, CancellationToken.None);
+        Assert.True(toneAgain.CacheHit); // 占位音自己那条还在
+        Assert.Equal(1, tone.CallCount);
+    }
+
+    /// <summary>占位音不该被记进费用统计——用户实测看到过「嘟嘟嘟还扣钱」。</summary>
+    [Fact]
+    public async Task PlaceholderClient_ChargesNothing()
+    {
+        var tts = new FakeTtsClient { CacheIdentity = "tone-placeholder", IncursCost = false };
+        var cache = new AudioCache(_dir);
+        var pipeline = new SpeechPipeline(tts, _audio, cache, () => BillingEstimator.DiscountedYuanPerTenThousandChars);
+
+        var outcome = await pipeline.SpeakAsync("你好", "stella", 400, CancellationToken.None);
+
+        Assert.Equal(0m, outcome.CostYuan);
     }
 }

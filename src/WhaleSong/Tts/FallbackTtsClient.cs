@@ -30,6 +30,12 @@ public sealed class FallbackTtsClient : ITtsClient, IDisposable
 
     public string DisplayName => Active.DisplayName;
 
+    // 这两个属性必须跟着 Active 走：配好 Key 的瞬间，缓存身份与计费状态都要跟着变。
+    // 否则「没 Key 时缓存的占位音」会被「有 Key 之后的请求」命中（实测踩过）。
+    public string CacheIdentity => Active.CacheIdentity;
+
+    public bool IncursCost => Active.IncursCost;
+
     public Task<byte[]> SynthesizePcmAsync(string text, string voiceId, CancellationToken cancellationToken)
         => Active.SynthesizePcmAsync(text, voiceId, cancellationToken);
 
