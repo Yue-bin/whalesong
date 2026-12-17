@@ -114,4 +114,55 @@ public partial class MainWindow : Window
             WindowInteraction.SetClickThrough(handle.Handle, enabled);
         }
     }
+
+    // ---------------- 右边缘拉伸 ----------------
+
+    private bool _resizing;
+    private double _resizeStartWidth;
+    private double _resizeStartPointerX;
+
+    private void OnResizeGripPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+
+        _resizing = true;
+        _resizeStartWidth = Bounds.Width;
+        _resizeStartPointerX = e.GetPosition(this).X;
+
+        // 捕获指针：拖出窗口范围也要继续收到 PointerMoved
+        e.Pointer.Capture(sender as IInputElement);
+        e.Handled = true;
+    }
+
+    private void OnResizeGripMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_resizing) return;
+
+        // 用「相对窗口左边界」的坐标做差值：拉伸右边时左边界不动，
+        // 所以指针位移就等于宽度变化。这样不必换算 DPI 缩放（125% 下也准）。
+        var delta = e.GetPosition(this).X - _resizeStartPointerX;
+
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.WindowWidth = Math.Clamp(
+                _resizeStartWidth + delta,
+                MainWindowViewModel.MinWindowWidth,
+                MainWindowViewModel.MaxWindowWidth);
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnResizeGripReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_resizing) return;
+
+        _resizing = false;
+        e.Pointer.Capture(null);
+
+        // 拖动过程中不落盘，松手时存一次，跨重启保留宽度
+        if (DataContext is MainWindowViewModel viewModel) viewModel.PersistWindowWidth();
+
+        e.Handled = true;
+    }
 }

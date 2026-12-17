@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using WhaleSong.ViewModels;
 using WhaleSong.Views;
 using Xunit;
 
@@ -171,5 +172,47 @@ public sealed class MainWindowLayoutTests
         ctx.ViewModel.IsClickThrough = false;
         Dispatcher.UIThread.RunJobs();
         Assert.True(window.IsHitTestVisible);
+    }
+
+    /// <summary>
+    /// 窗口可拉伸到最小宽度，且最小宽度下右侧操作组依然不能溢出。
+    /// 这是「缩小窗口会不会把按钮挤出去」的回归点。
+    /// </summary>
+    [AvaloniaFact]
+    public void AtMinimumWidth_ActionsStillFit()
+    {
+        using var ctx = new UiTestContext();
+        ctx.ViewModel.WindowWidth = MainWindowViewModel.MinWindowWidth;
+
+        var window = ShowWindow(ctx);
+
+        var bar = window.FindControl<Grid>("BarGrid");
+        var actions = window.FindControl<StackPanel>("ActionsPanel");
+
+        Assert.NotNull(bar);
+        Assert.NotNull(actions);
+
+        Assert.True(actions!.Bounds.Right <= bar!.Bounds.Width + 0.5,
+            $"最小宽度下右侧操作组溢出：right={actions.Bounds.Right:F1}，可用={bar.Bounds.Width:F1}");
+
+        SaveScreenshot(window, "main-min-width.png");
+    }
+
+    [AvaloniaFact]
+    public void ResizeGrip_IsPresentAtRightEdge()
+    {
+        using var ctx = new UiTestContext();
+        var window = ShowWindow(ctx);
+
+        var grip = window.FindControl<Border>("ResizeGrip");
+        var root = window.FindControl<Grid>("RootGrid");
+        Assert.NotNull(grip);
+        Assert.NotNull(root);
+
+        Assert.True(grip!.Bounds.Width > 0, "拉伸握把宽度为 0，等于不存在");
+
+        // 和 RootGrid 比而不是和窗口比：根 Border 有 1px 边框，RootGrid 比窗口窄 2px
+        Assert.True(grip.Bounds.Right >= root!.Bounds.Width - 1,
+            $"拉伸握把没有贴在右边缘：right={grip.Bounds.Right:F1}，RootGrid 宽={root.Bounds.Width:F1}");
     }
 }

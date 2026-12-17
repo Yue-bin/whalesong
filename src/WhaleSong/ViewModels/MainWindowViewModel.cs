@@ -36,6 +36,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private const double CollapsedHeight = 108;
     private const double ExpandedHeight = 468;
 
+    /// <summary>窗口宽度可拉伸的范围与默认值。下限取 640：再窄输入框就只剩几十像素，没法用。</summary>
+    public const double MinWindowWidth = 640;
+    public const double MaxWindowWidth = 1600;
+    public const double DefaultWindowWidth = 820;
+
     private readonly IAudioOutput _audio;
     private readonly ITtsClient _tts;
     private readonly AudioCache _cache;
@@ -75,6 +80,10 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     public partial double WindowHeight { get; set; } = CollapsedHeight;
+
+    /// <summary>窗口宽度。由右边缘的拉伸握把拖动改变，并跨重启保留。</summary>
+    [ObservableProperty]
+    public partial double WindowWidth { get; set; } = DefaultWindowWidth;
 
     [ObservableProperty]
     public partial string StatusText { get; set; }
@@ -155,6 +164,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         _state = _stateStore.Load();
         _history.AddRange(_state.History);
+
+        // 恢复上次拉伸出来的宽度；越界或未设置就回落到默认值
+        WindowWidth = Math.Clamp(
+            _state.WindowWidth <= 0 ? DefaultWindowWidth : _state.WindowWidth,
+            MinWindowWidth, MaxWindowWidth);
 
         // 把落盘的设置灌回共享对象，让主窗口与设置窗口看到同一份
         _settings.UseDiscountedPrice = _state.UseDiscountedPrice;
@@ -378,6 +392,13 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         Persist();
         RebuildRows();
+    }
+
+    /// <summary>把当前窗口宽度写回状态。拖拽结束时调用，避免拖动过程中频繁落盘。</summary>
+    public void PersistWindowWidth()
+    {
+        _state.WindowWidth = WindowWidth;
+        Persist();
     }
 
     private async Task SpeakAndRecordAsync(string text, string voiceId, string voiceDisplayName, int billingChars)

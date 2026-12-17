@@ -63,6 +63,9 @@ public sealed class AppState
 
     /// <summary>首次运行引导是否已经走过一次（只自动弹一次设置窗）。</summary>
     public bool HasCompletedFirstRun { get; set; }
+
+    /// <summary>主窗口宽度（用户可拉伸，跨重启保留）。</summary>
+    public double WindowWidth { get; set; } = 820;
 }
 
 /// <summary>

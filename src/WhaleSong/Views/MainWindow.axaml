@@ -10,7 +10,7 @@
         x:DataType="vm:MainWindowViewModel"
         Title="WhaleSong"
         Opened="OnWindowOpened"
-        Width="820"
+        Width="{Binding WindowWidth}"
         Height="{Binding WindowHeight}"
         Topmost="{Binding IsWindowPinned}"
         CanResize="False"
@@ -104,6 +104,7 @@
                   ColumnDefinitions="Auto,*,Auto"
                   Height="54"
                   Margin="12,0"
+                  Background="Transparent"
                   PointerPressed="OnBarPointerPressed">
 
                 <!--
@@ -119,7 +120,9 @@
                            FontFamily="Segoe UI Emoji"
                            FontSize="19"
                            VerticalAlignment="Center"
-                           Margin="1,0,10,0" />
+                           Margin="1,0,10,0"
+                           Cursor="SizeAll"
+                           ToolTip.Tip="按住拖动窗口" />
 
                 <StackPanel Grid.Column="2"
                             x:Name="ActionsPanel"
@@ -222,6 +225,7 @@
                   RowDefinitions="Auto,Auto"
                   Margin="15,0,15,9"
                   Background="Transparent"
+                  Cursor="SizeAll"
                   PointerPressed="OnBarPointerPressed">
 
                 <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto">
@@ -267,8 +271,7 @@
 
             <!-- ================= 可展开历史 ================= -->
             <Border Grid.Row="2"
-                    x:Name="HistoryPanel"
-                    IsVisible="{Binding IsHistoryOpen}"
+                    x:Name="HistoryPanel"                    IsVisible="{Binding IsHistoryOpen}"
                     Background="#0AFFFFFF"
                     BorderBrush="#1AFFFFFF"
                     BorderThickness="0,1,0,0"
@@ -375,9 +378,28 @@
                     </ScrollViewer>
                 </DockPanel>
             </Border>
+
+            <!--
+              右边缘的宽度拉伸握把。
+              无边框窗口（WindowDecorations="None"）没有系统自带的缩放边，
+              所以自己画一条 6px 宽的透明带，靠拖动它来改窗口宽度。
+              高度不开放拉伸：折叠/展开是内容决定的，不是用户决定的。
+            -->
+            <Border Grid.Row="0"
+                    Grid.RowSpan="3"
+                    x:Name="ResizeGrip"
+                    Width="6"
+                    HorizontalAlignment="Right"
+                    Background="Transparent"
+                    Cursor="SizeWestEast"
+                    ToolTip.Tip="拖动调整宽度"
+                    PointerPressed="OnResizeGripPressed"
+                    PointerMoved="OnResizeGripMoved"
+                    PointerReleased="OnResizeGripReleased" />
         </Grid>
     </Border>
 </Window>
+
 
 
 
