@@ -37,6 +37,7 @@
 - **首启引导**：首次运行自动弹一次设置窗；状态条常驻提示「每次启动都要在 OOPZ 里重选音源」
 - **窗口宽度可拉伸**：右边缘一条 6px 的透明握把，拖动改宽度，范围 640~1600，
   松手时落盘、跨重启保留（无边框窗口没有系统缩放手柄，只能自己画）。高度仍由内容决定
+- **关闭按钮**：无边框窗口没有系统标题栏的关闭键，在最右侧画了一个（关闭主窗即退出应用）
 - **单元测试**：102 个测试，覆盖计费规则、缓存键规范化、LRU 淘汰、缓存降级、播报编排、排序规则、
   状态持久化、API Key 的三级降级写入、设置窗口行为、合成器按 Key 即时切换、界面布局回归，
   以及 Release note 提取
@@ -57,6 +58,10 @@
 
 ### Fixed
 
+- **音色下拉框点不开（用户实测）**：窗口拖动处理器按 `e.Source` 的**类型名**做白名单
+  （`ComboBox` 等），但点下拉框时 `Source` 其实是它内部的 `TextBlock`，匹配不到 → 走了
+  `BeginMoveDrag` → 点击被吞。改为沿视觉树向上找，只要祖先里有交互控件（TextBox / ComboBox /
+  ToggleButton / Button / Slider / ScrollBar）就放行
 - **Release 构建启动即挂起、约 25 秒后栈溢出（0xC00000FD）**：
   `Program.Main` 注册的 `FirstChanceException` 钩子会调 `StartupLog.Write`，而
   `StartupLog` 的静态初始化（`LogPath = ResolvePath()`）会去探测 `%LOCALAPPDATA%` 并抛出

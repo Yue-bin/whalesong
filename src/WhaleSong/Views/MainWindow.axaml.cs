@@ -1,8 +1,11 @@
 using System;
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using WhaleSong.ViewModels;
 
 namespace WhaleSong.Views;
@@ -24,22 +27,38 @@ public partial class MainWindow : Window
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
 
-        // 点在输入框 / 按钮上时不要抢走它们的交互
-        if (e.Source is Control control)
-        {
-            switch (control.GetType().Name)
-            {
-                case "TextBox":
-                case "TextPresenter":
-                case "Button":
-                case "ContentPresenter":
-                case "ComboBox":
-                case "ComboBoxItem":
-                    return;
-            }
-        }
+        // 点在交互控件上时不要抢走它的点击
+        if (IsInsideInteractiveControl(e.Source as Visual)) return;
 
         BeginMoveDrag(e);
+    }
+
+    /// <summary>
+    /// 沿视觉树往上走，判断这个点是不是落在交互控件里。
+    ///
+    /// ⚠️ 不能只比较 <c>e.Source</c> 的类型名：点 ComboBox 时，Source 往往是它内部的
+    /// TextBlock/ContentPresenter，按类型名白名单匹配不到，于是走了 BeginMoveDrag——
+    /// 实测表现就是**音色下拉框点不开**。必须沿祖先链找，找到任何交互控件就放行。
+    /// </summary>
+    internal static bool IsInsideInteractiveControl(Visual? source)
+    {
+        for (var current = source; current is not null; current = current.GetVisualParent())
+        {
+            switch (current)
+            {
+                case TextBox:
+                case ComboBox:       // Avalonia 12 里 ComboBoxItem 派生自 ComboBox，一并覆盖
+                case ToggleButton:   // 必须排在 Button 前面：ToggleButton 继承自 Button
+                case Button:
+                case Slider:
+                case ScrollBar:
+                    return true;
+            }
+
+            if (current is Window) break;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -62,6 +81,12 @@ public partial class MainWindow : Window
         if (_viewModel is null) return;
         await OpenSettingsAsync(_viewModel);
     }
+
+    /// <summary>
+    /// 无边框窗口没有系统标题栏，关闭按钮只能自己画一个。
+    /// 关掉主窗即退出整个应用（托盘图标随之消失）。
+    /// </summary>
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 
     /// <summary>
     /// 窗口由 View 层创建，ViewModel 只负责提供它的 ViewModel ——

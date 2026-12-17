@@ -1,11 +1,15 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using WhaleSong.ViewModels;
 using WhaleSong.Views;
 using Xunit;
@@ -214,5 +218,57 @@ public sealed class MainWindowLayoutTests
         // 和 RootGrid 比而不是和窗口比：根 Border 有 1px 边框，RootGrid 比窗口窄 2px
         Assert.True(grip.Bounds.Right >= root!.Bounds.Width - 1,
             $"拉伸握把没有贴在右边缘：right={grip.Bounds.Right:F1}，RootGrid 宽={root.Bounds.Width:F1}");
+    }
+
+    /// <summary>
+    /// 点音色下拉框必须能展开它。
+    /// 回归点：窗口拖动处理器按 e.Source 的类型名做白名单，而点 ComboBox 时 Source 是
+    /// 它内部的 TextBlock，匹配不到 → 走了 BeginMoveDrag → 点击被吃掉，下拉框点不开。
+    /// </summary>
+    [AvaloniaFact]
+    public void ClickingVoiceCombo_OpensDropdown()
+    {
+        using var ctx = new UiTestContext();
+        var window = ShowWindow(ctx);
+
+        var combo = window.GetVisualDescendants().OfType<ComboBox>().First();
+        var center = combo.TranslatePoint(
+            new Point(combo.Bounds.Width / 2, combo.Bounds.Height / 2), window);
+        Assert.NotNull(center);
+
+        window.MouseDown(center!.Value, MouseButton.Left);
+        window.MouseUp(center.Value, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(combo.IsDropDownOpen, "点击音色下拉框应当展开它");
+    }
+
+    /// <summary>
+    /// 回归点：窗口拖动处理器不能吞掉交互控件的点击。
+    /// 旧实现按 e.Source 的类型名做白名单，而点 ComboBox 时 Source 是它内部的 TextBlock，
+    /// 匹配不到 → 走了 BeginMoveDrag → 音色下拉框点不开。
+   /// 无头环境下 BeginMoveDrag 是空操作，所以这里直接断言分类函数，而不是模拟点击。
+    /// </summary>
+    [AvaloniaFact]
+    public void ComplexControls_AreRecognisedAsInteractive()
+    {
+        using var ctx = new UiTestContext();
+        var window = ShowWindow(ctx);
+
+        var combo = window.GetVisualDescendants().OfType<ComboBox>().First();
+        var innerText = combo.GetVisualDescendants().OfType<TextBlock>()
+            .FirstOrDefault(t => !string.IsNullOrEmpty(t.Text));
+        Assert.NotNull(innerText);
+
+        // 这个内部 TextBlock 正是旧白名单漏掉的来源
+        Assert.True(MainWindow.IsInsideInteractiveControl(innerText),
+            "ComboBox 内部的 TextBlock 必须判定为交互控件，否则窗口拖动会吃掉点击");
+
+        // 对照：非交互控件（鲸鱼图标、状态文字）不拦截，仍可拖动
+        var logo = window.GetVisualDescendants().OfType<TextBlock>()
+            .FirstOrDefault(t => t.Text == "🐋");
+        Assert.NotNull(logo);
+        Assert.False(MainWindow.IsInsideInteractiveControl(logo),
+            "鲸鱼图标不是交互控件，应当允许拖动窗口");
     }
 }

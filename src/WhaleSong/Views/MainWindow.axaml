@@ -204,6 +204,16 @@
                                        IconSize="Size16"
                                        Foreground="#D9FFFFFF" />
                     </Button>
+
+                    <Button Classes="icon"
+                            x:Name="CloseButton"
+                            Click="OnCloseClick"
+                            ToolTip.Tip="关闭（退出 WhaleSong）">
+                        <ic:FluentIcon Icon="Dismiss"
+                                       IconVariant="Regular"
+                                       IconSize="Size16"
+                                       Foreground="#D9FFFFFF" />
+                    </Button>
                 </StackPanel>
 
                 <TextBox Grid.Column="1"
