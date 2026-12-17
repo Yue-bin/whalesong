@@ -57,6 +57,14 @@
 
 ### Fixed
 
+- **Release 构建启动即挂起、约 25 秒后栈溢出（0xC00000FD）**：
+  `Program.Main` 注册的 `FirstChanceException` 钩子会调 `StartupLog.Write`，而
+  `StartupLog` 的静态初始化（`LogPath = ResolvePath()`）会去探测 `%LOCALAPPDATA%` 并抛出
+  `UnauthorizedAccessException`。该异常虽被 catch，但 `FirstChanceException` 在 catch **之前**触发，
+  此时 `LogPath` 尚未赋值（null），`File.AppendAllText(null, …)` 又抛异常 → 再次触发钩子 →
+  无限递归直至栈溢出。Debug 的旧路径不探测目录、不抛异常，所以从未暴露。
+  修法：给 `StartupLog.Write` 加同线程重入保护，并让 `ResolvePath` 在不可写时回退到
+  exe 目录 / `%TEMP%` 而不是静默失败（顺带解决 Release 出事时一个日志字节都没有的问题）
 - **配好 API Key 后仍然播占位音（用户实测报障）**：缓存键里缺「合成器身份」这一维。
   没配 Key 时用占位音说过一句，占位音就进了缓存；配好 Key 之后同一句命中缓存，放出来还是占位音。
   实测时间线：06:42:15 写入 `"111"` 的 40320 字节 PCM（正是占位音对 3 个字的时长 0.84 秒），
