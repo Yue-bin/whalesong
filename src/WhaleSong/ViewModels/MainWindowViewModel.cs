@@ -60,6 +60,13 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial TtsVoice SelectedVoice { get; set; }
 
+    /// <summary>音色菜单里选中一项。菜单用 MenuFlyout 渲染，绑定数据仍留在 ViewModel 里。</summary>
+    [RelayCommand]
+    private void SelectVoice(TtsVoice? voice)
+    {
+        if (voice is not null) SelectedVoice = voice;
+    }
+
     [ObservableProperty]
     public partial bool IsSpeaking { get; set; }
 

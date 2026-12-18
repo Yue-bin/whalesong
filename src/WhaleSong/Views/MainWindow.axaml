@@ -90,15 +90,27 @@
             <Setter Property="Background" Value="#246EA8FE" />
         </Style>
 
-        <!-- 音色选择器：压到和输入框同高；只显示两字名，宽度按其收窄 -->
-        <Style Selector="ComboBox.compact">
+        <!--
+          音色选择：Button + MenuFlyout，而不是 ComboBox。
+          Fluent2 的 ComboBox 模板是 ColumnDefinitions="*,32" —— 箭头列固定 32px 且箭头右边还有 14px 边距，
+          内容列只剩 宽−48：宽 64 时两字名被裁、宽 72 时文字右侧仍空 18px（量过模板树）。
+          换成自画的紧凑按钮，内容宽 = 文字 + 4 + 箭头，没有多余列。
+        -->
+        <Style Selector="Button.voice">
             <Setter Property="Height" Value="32" />
-            <Setter Property="MinHeight" Value="32" />
-            <Setter Property="Width" Value="72" />
             <Setter Property="Padding" Value="8,0" />
-            <Setter Property="FontSize" Value="12" />
             <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="#16FFFFFF" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.voice:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#2EFFFFFF" />
+        </Style>
+        <Style Selector="Button.voice:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#3DFFFFFF" />
         </Style>
     </Window.Styles>
 
@@ -147,17 +159,30 @@
                             Spacing="6"
                             VerticalAlignment="Center">
 
-                    <ComboBox Classes="compact"
-                              ItemsSource="{Binding Voices}"
-                              SelectedItem="{Binding SelectedVoice}"
-                              VerticalContentAlignment="Center">
-                        <!-- 只有两字名（海星 / 暗潮）：不再带「· 女声」，否则下拉文字会把控件撑宽 -->
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:TtsVoice">
-                                <TextBlock Text="{Binding Name}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <Button Classes="voice"
+                            x:Name="VoiceButton"
+                            ToolTip.Tip="切换音色">
+                        <Button.Flyout>
+                            <MenuFlyout>
+                                <MenuItem Header="{Binding Voices[0].Name}"
+                                          Command="{Binding SelectVoiceCommand}"
+                                          CommandParameter="{Binding Voices[0]}" />
+                                <MenuItem Header="{Binding Voices[1].Name}"
+                                          Command="{Binding SelectVoiceCommand}"
+                                          CommandParameter="{Binding Voices[1]}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SelectedVoice.Name}"
+                                       FontSize="12"
+                                       Foreground="#F2FFFFFF"
+                                       VerticalAlignment="Center" />
+                            <ic:FluentIcon Icon="ChevronDown"
+                                           IconSize="Size12"
+                                           Foreground="#B3FFFFFF"
+                                           VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
 
                     <Button Classes="icon"
                             Command="{Binding SendCommand}"
@@ -242,7 +267,8 @@
                          x:Name="InputBox"
                          Text="{Binding Input}"
                          AcceptsReturn="False"
-                         PlaceholderText="说点什么…（Enter 播放，再按一次打断上一条）" />
+                         ToolTip.Tip="Enter 播放；再按一次 Enter 打断上一条"
+                         PlaceholderText="说点什么…（Enter 播放）" />
             </Grid>
 
             <!-- ================= 状态区 ================= -->
