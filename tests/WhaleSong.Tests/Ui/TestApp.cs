@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Styling;
 using Avalonia.Themes.Fluent2;
 
 // 告诉 Avalonia.Headless.XUnit 用哪个 AppBuilder 初始化无头应用。
@@ -20,6 +21,11 @@ public sealed class TestApp : Application
 {
     public override void Initialize()
     {
+        // 必须和产品 App.axaml 保持一致：产品强制深色主题。
+        // 之前这里只装了 Fluent2Theme、没设 RequestedThemeVariant，
+        // 无头测试按浅色主题渲染，截图里的 ComboBox 等默认控件是白底 ——
+        // 那是测试环境和真实应用不一致，不是产品的问题。
+        RequestedThemeVariant = ThemeVariant.Dark;
         Styles.Add(new Fluent2Theme());
     }
 }
