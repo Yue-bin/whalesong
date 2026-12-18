@@ -69,7 +69,7 @@ public partial class App : Application
     {
         try
         {
-            var icon = new WindowIcon(AssetLoader.Open(new Uri("avares://WhaleSong/Assets/tray.ico")));
+            var icon = new WindowIcon(AssetLoader.Open(new Uri("avares://WhaleSong/Assets/logo.ico")));
 
             var toggleWindowItem = new NativeMenuItem("显示 / 隐藏窗口");
             toggleWindowItem.Click += (_, _) => ToggleWindowVisibility();

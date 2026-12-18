@@ -4,6 +4,7 @@
         x:Class="WhaleSong.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Title="设置"
+        Icon="avares://WhaleSong/Assets/logo.ico"
         Width="480"
         SizeToContent="Height"
         CanResize="False"

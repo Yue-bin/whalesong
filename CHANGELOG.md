@@ -79,7 +79,9 @@
   （那属于调用流水账，不放在这里）；同一句 + 同一音色**只保留最新一条**，
   存储读取、保存与展示三处都去重；每行都可以点正文**填回输入框并切回当时音色**，
   播放按钮对每行都可用（之前只给置顶行）；置顶行为不变
-- 界面标识用鲸鱼 emoji 替代模板自带的 Avalonia 图标；正式 logo 待定
+- 界面标识换成正式 logo（青蓝渐变线稿鲸鱼）：`Assets/logo.png` 用于界面内，
+  `Assets/logo.ico`（16–256 多尺寸）用于窗口、托盘与 exe 图标；替换掉此前的 🐋 emoji
+  与占位 `tray.ico`、模板遗留的 `avalonia-logo.ico`
 - 测试工程从 `xunit.v3 4.0.0` 降到 `3.2.2`，与 `Avalonia.Headless.XUnit` 依赖的
   `extensibility.core 3.2.2` 对齐，避免适配器跨大版本
 

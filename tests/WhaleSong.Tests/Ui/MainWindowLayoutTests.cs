@@ -264,12 +264,11 @@ public sealed class MainWindowLayoutTests
         Assert.True(MainWindow.IsInsideInteractiveControl(innerText),
             "ComboBox 内部的 TextBlock 必须判定为交互控件，否则窗口拖动会吃掉点击");
 
-        // 对照：非交互控件（鲸鱼图标、状态文字）不拦截，仍可拖动
-        var logo = window.GetVisualDescendants().OfType<TextBlock>()
-            .FirstOrDefault(t => t.Text == "🐋");
+        // 对照：非交互控件（鲸鱼 logo、状态文字）不拦截，仍可拖动
+        var logo = window.FindControl<Image>("LogoImage");
         Assert.NotNull(logo);
         Assert.False(MainWindow.IsInsideInteractiveControl(logo),
-            "鲸鱼图标不是交互控件，应当允许拖动窗口");
+            "鲸鱼 logo 不是交互控件，应当允许拖动窗口");
     }
 
     /// <summary>

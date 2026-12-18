@@ -9,6 +9,7 @@
         x:Class="WhaleSong.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="WhaleSong"
+        Icon="avares://WhaleSong/Assets/logo.ico"
         Opened="OnWindowOpened"
         Width="{Binding WindowWidth}"
         SizeToContent="Height"
@@ -125,21 +126,19 @@
                   PointerPressed="OnBarPointerPressed">
 
                 <!--
-                  鲸鱼 emoji 作标识。
-                  2026-12-14 决定：先用 emoji，因为自绘的两版矢量图标都不如它好认
-                  （v1 像鱼、v2 勉强是鲸）。正式 logo 待定，届时同时替换这里与窗口图标。
-
-                  FontFamily 显式写 Segoe UI Emoji：窗口继承的是中文字体栈，
-                  不指定的话会依赖字体回退，换机器可能变成一个方框。
+                  正式 logo：青蓝渐变线稿鲸鱼（Assets/logo.png，透明底；ICO 版用于窗口/托盘/exe）。
+                  替代此前的 🐋 emoji（那是临时占位）。
+                  显式给高度、宽度由 Stretch=Uniform 按比例算出（原图 697×341）。
                 -->
-                <TextBlock Grid.Column="0"
-                           Text="🐋"
-                           FontFamily="Segoe UI Emoji"
-                           FontSize="19"
-                           VerticalAlignment="Center"
-                           Margin="1,0,10,0"
-                           Cursor="SizeAll"
-                           ToolTip.Tip="按住拖动窗口" />
+                <Image Grid.Column="0"
+                       x:Name="LogoImage"
+                       Source="avares://WhaleSong/Assets/logo.png"
+                       Height="22"
+                       VerticalAlignment="Center"
+                       Margin="0,0,10,0"
+                       Stretch="Uniform"
+                       Cursor="SizeAll"
+                       ToolTip.Tip="按住拖动窗口" />
 
                 <StackPanel Grid.Column="2"
                             x:Name="ActionsPanel"

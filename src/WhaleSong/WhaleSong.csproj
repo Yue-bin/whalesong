@@ -24,6 +24,7 @@
     <Company>Yue-bin</Company>
     <Description>把文字变成声音，从系统默认输出设备播出去</Description>
     <Version>0.1.0</Version>
+    <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

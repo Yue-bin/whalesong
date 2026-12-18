@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="WhaleSong.Views.ConfirmSpeakWindow"
         Title="确认"
+        Icon="avares://WhaleSong/Assets/logo.ico"
         Width="420"
         SizeToContent="Height"
         CanResize="False"
