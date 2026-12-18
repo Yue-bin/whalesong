@@ -52,17 +52,19 @@
 - **工程化**：解决方案文件、中央包管理、CI（编译 + 测试）与发版工作流（两种 zip + NSIS 安装器 + 从 CHANGELOG 截取 Release note）
 - **NSIS 安装器**：每用户安装到 `%LOCALAPPDATA%\Programs\WhaleSong`（无需管理员），
   开始菜单快捷方式、「应用与功能」卸载项（HKCU），可选桌面快捷方式，完成页可勾选立即运行；
-  打包的是 framework-dependent 小构建（压缩后约 11 MB），安装时检测 .NET 10 运行时
-  （Microsoft.NETCore.App 10，x64）：缺了可打开微软官方安装向导安装（需一次管理员权限），
-  也可以跳过（会明确提示 WhaleSong 在装好运行时之前无法启动）；卸载保留用户数据目录
+  打包的是 framework-dependent 小构建（压缩后约 11 MB），安装时以官方安装器维护的注册表登记为准、
+  再以默认安装路径兜底检测 .NET 10 运行时（Microsoft.NETCore.App 10，x64）：
+  缺了可打开微软官方安装向导安装（需一次管理员权限），也可以跳过（会明确提示 WhaleSong 在装好运行时之前无法启动）；
+  安装向导包含 MIT 许可页，`LICENSE.txt` 随两个 zip 与安装目录一起分发；卸载保留用户数据目录
 - **界面回归测试**：用 Avalonia.Headless + Skia 真实渲染窗口并截图（`artifacts/ui/`），
   同时断言「子元素不得溢出父容器」「窗口高度足够容纳内容」——布局溢出是静默故障，
   人眼很容易漏看，只有断言才抓得住
 - **窗口置顶**：一键让小条沉到其它窗口下面
-- 一次性原型（`prototype/`）与两份实测结论文档（`docs/oopz-integration.md`、`docs/tts-api-notes.md`）
+- 两份实测结论文档（`docs/oopz-integration.md`、`docs/tts-api-notes.md`）与 logo 源文件（`docs/logo-source.svg`、`docs/logo.svg`）
 
 ### Changed
 
+- 删除一次性原型目录 `prototype/`（验证结论已归档在两份 docs；需要时可从 git 历史 `d0de840` 找回）
 - **颜色收拢到共享深色调色板**：三个窗口 XAML 里 50 处硬编码颜色字面量收拢到
   `src/WhaleSong/Themes/DarkPalette.axaml`（29 个语义化 Brush，按底色/叠层/文字/点缀分组），
   窗口通过 `Window.Resources` 合并后以 `{DynamicResource}` 引用；
@@ -155,9 +157,9 @@
 - 不支持调节语速，也不支持中断后续传；「停止」只丢弃本地缓冲，服务端已计费的部分不退
 - 接收方看不出你在播报（OOPZ 没有伴奏标识）
 - 界面只有深色主题
+- **安装包与程序未签名**：SmartScreen 会提示「未知发布者」；以后条件满足时再考虑申请 SignPath Foundation 免费 OSS 签名
 
 ### Notes
 
 - Windows 专用：WASAPI 与 `MMDevice` 均为 `SupportedOSPlatform("windows")`，
   由 `AssemblyInfo.cs` 在程序集级别声明
-- 原型不接 DeepSeek API、不产生费用，播放的是合成提示音

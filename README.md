@@ -73,9 +73,13 @@ Release 页还会提供一个 `WhaleSong-vX.Y.Z-win-x64-setup.exe`（NSIS）：
 - 每用户安装到 `%LOCALAPPDATA%\Programs\WhaleSong`，不需要管理员权限
 - 创建开始菜单快捷方式；「桌面快捷方式」在组件页里可选；完成页可勾选「立即运行 WhaleSong」
 - 在「设置 → 应用 → 已安装的应用」里登记卸载项，卸载同样不需要管理员权限
-- 安装包是 framework-dependent 小构建（压缩后约 11 MB），安装时会检测 .NET 10 运行时
-  （Microsoft.NETCore.App 10，x64）：缺了可以在向导里选择打开微软官方安装向导安装（需一次管理员权限），
+- 安装向导包含 MIT 许可页；`LICENSE.txt` 随两个 zip 与安装目录一起分发
+- 安装包是 framework-dependent 小构建（压缩后约 11 MB），安装时会以官方安装器维护的注册表登记为准、
+  再以默认安装路径兜底检测 .NET 10 运行时（Microsoft.NETCore.App 10，x64）：
+  缺了可以在向导里选择打开微软官方安装向导安装（需一次管理员权限），
   也可以跳过——跳过会明确提示 WhaleSong 在自行装好运行时之前无法启动
+- **未签名**：安装包与程序都没有代码签名，首次运行时 SmartScreen 会提示「未知发布者」，这是预期行为；
+  以后项目有知名度了再考虑申请 SignPath Foundation 的免费开源签名
 - 卸载保留 `%LOCALAPPDATA%\WhaleSong` 里的 API Key、历史与缓存，需要彻底清除请手动删目录
 
 ### ⚠️ 每次启动都要重选一次音源
@@ -186,6 +190,8 @@ dotnet run --project tests/WhaleSong.Tests/WhaleSong.Tests.csproj
 | `src/WhaleSong/Audio/` | WASAPI 播放层 |
 | `src/WhaleSong/Tts/` | TTS 客户端与计费估算 |
 | `src/WhaleSong/Cache/` | 磁盘 LRU 缓存 |
+| `src/WhaleSong/Views/` | 窗口（MainWindow / SettingsWindow / ConfirmSpeakWindow） |
+| `src/WhaleSong/Themes/` | 共享深色调色板（DarkPalette.axaml） |
 | `src/WhaleSong/Speech/` | 播报编排（查缓存 → 合成 → 写缓存 → 播放） |
 | `src/WhaleSong/Persistence/` | 历史与置顶的持久化 |
 | `src/WhaleSong/Security/` | API Key 的 DPAPI 存储 |
@@ -194,7 +200,6 @@ dotnet run --project tests/WhaleSong.Tests/WhaleSong.Tests.csproj
 | `tools/TtsSmokeTest/` | 手工冒烟测试（会真实花费，不进 CI） |
 | `tools/extract-release-notes.ps1` | 从 CHANGELOG 截取 Release note |
 | `tools/build-installer.ps1` | 用 makensis 构建 NSIS 安装包（发布工作流调用） |
-| `prototype/` | 一次性原型，验证完即删（结论已归档） |
 
 ### 发版
 
