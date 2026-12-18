@@ -2,8 +2,7 @@
   <!--
     测试工程的中央包管理。
     作用域说明：Directory.Packages.props 只对「从工程目录向上找到的第一个」生效，
-    tests/ 与 src/ 平级，所以需要各自一份；放仓库根会把 prototype/ 也管进来，
-    而那个工程的 csproj 带版本号，在 CPM 开启时会报错。
+    tests/ 与 src/ 平级并各自管自己的包（产品包 / 测试包），所以各放一份、不放到仓库根。
   -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
