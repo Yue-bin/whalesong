@@ -56,7 +56,16 @@ jobs:
         run: >
           dotnet publish src/WhaleSong/WhaleSong.csproj
           -c Release
+          -r win-x64
+          --self-contained false
           -o publish/frameworkdependent
+
+      # 实测：不带 -r 的 framework-dependent publish 会把 Linux / macOS 的原生库一起带出来
+      # （568 MB），SkiaSharp/HarfBuzzSharp 的原生 PDB 还有 100 MB（80 + 20），
+      # 所以上面显式指定 win-x64，这里统一删掉调试符号（保留 pdb 的原始文件即可另行调试）。
+      - name: 删除调试符号
+        shell: pwsh
+        run: Get-ChildItem publish -Recurse -File -Filter *.pdb | Remove-Item -Force
 
       - name: 打包
         shell: pwsh
