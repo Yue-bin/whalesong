@@ -10,6 +10,10 @@
 ;       · 已有 → 直接装
 ;       · 缺了 → 弹一页让用户选：打开微软官方安装向导安装（需要一次 UAC），
 ;                或者跳过（会明确提示「不装的话 WhaleSong 无法启动」）
+;   - 检测以官方安装器维护的注册表登记为准，再以默认安装路径兜底：
+;       32 位安装器默认视图下，HKLM\SOFTWARE\dotnet\Setup\InstalledVersions\x64\
+;       sharedfx\Microsoft.NETCore.App 下每个已装版本是一个值名（如 10.0.0 = 1）
+;   - 许可页展示 MIT 许可；发布目录里的 LICENSE.txt 也会随文件一起装进安装目录
 ;   - 完成页带「立即运行 WhaleSong」勾选
 ;   - 卸载保留 %LOCALAPPDATA%\WhaleSong 里的用户数据（API Key、历史、缓存）
 ;   - 构建：tools/build-installer.ps1（release.yml 里调用），不要直接改这里传的宏
@@ -17,9 +21,13 @@
 ; 可用宏（由构建脚本传入）：
 ;   VERSION      发版号，如 0.1.0
 ;   VI_VERSION   Windows 版本资源用的四段数字，如 0.1.0.0
-;   PUBLISH_DIR  framework-dependent 发布目录（已去掉 *.pdb）
+;   PUBLISH_DIR  framework-dependent 发布目录（已去掉 *.pdb，含 LICENSE.txt）
+;   LICENSE_FILE 许可页用的 LICENSE 文本（CRLF）
 ;   ICON         图标 .ico 路径
 ;   OUTFILE      输出安装包路径
+;
+; 仅测试构建：定义 WHALESONG_TEST_FORCE_RUNTIME_MISSING 后，检测一律按「缺少运行时」处理，
+; 且静默安装也会自动走下载并打开官方安装器的分支（用于本地验证缺运行时路径，发版绝不定义）
 
 Unicode True
 !include "MUI2.nsh"
@@ -35,6 +43,9 @@ Unicode True
 !endif
 !ifndef PUBLISH_DIR
   !define PUBLISH_DIR "..\publish\frameworkdependent"
+!endif
+!ifndef LICENSE_FILE
+  !define LICENSE_FILE "..\LICENSE"
 !endif
 !ifndef ICON
   !define ICON "..\src\WhaleSong\Assets\logo.ico"
@@ -89,6 +100,7 @@ VIAddVersionKey "OriginalFilename" "WhaleSong-${VERSION}-win-x64-setup.exe"
 !define MUI_UNCONFIRMPAGE_TEXT_TOP "将从当前用户卸载 ${APP_NAME}。$\r$\n$\r$\n用户数据（%LOCALAPPDATA%\WhaleSong 里的 API Key、历史与缓存）会保留；如果要彻底清除，请手动删除该目录。"
 
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_LICENSE "${LICENSE_FILE}"
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom RuntimePageShow RuntimePageLeave
@@ -108,23 +120,51 @@ Var RuntimeInstallWanted
 
 ; ---------------- 运行时检测 ----------------
 ; WhaleSong 是 x64，只依赖 Microsoft.NETCore.App 10（不是 WindowsDesktop 运行时）。
-; 官方安装器默认装到 %ProgramFiles%\dotnet\shared\Microsoft.NETCore.App\<版本>。
-; 用 FindFirst 通配匹配 10.* 目录，避免 IfFileExists 对目录通配的歧义。
+;
+; 判定顺序（社区做法：以官方安装器维护的注册表登记为准，而不是只看文件）：
+;   1) 32 位安装器默认读取 32 位注册表视图，官方安装器把已装运行时登记在
+;      HKLM\SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.NETCore.App
+;      下，每个版本是一个值名（DWORD 1）。只要出现 10.* 就认为已装（10.0.x 之间可滚动升级）。
+;   2) 兜底：查 %ProgramFiles64%\dotnet\shared\Microsoft.NETCore.App\10.* 目录，
+;      应对没走官方安装器、只落了文件的环境。
 Function CheckDotNet10
   StrCpy $RuntimeFound 0
+
+!ifdef WHALESONG_TEST_FORCE_RUNTIME_MISSING
+  DetailPrint "TEST: 强制按缺少 .NET 10 运行时处理"
+  Return
+!endif
+
+  ; 1) 官方安装器登记的版本（枚举注册表值名）
+  StrCpy $0 0
+  dotnet_reg_loop:
+    EnumRegValue $1 HKLM "SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.NETCore.App" $0
+    StrCmp $1 "" dotnet_reg_done
+    StrCpy $2 $1 3
+    StrCmp $2 "10." dotnet_found
+    IntOp $0 $0 + 1
+    Goto dotnet_reg_loop
+  dotnet_reg_done:
+
+  ; 2) 默认安装路径兜底
   FindFirst $0 $1 "$PROGRAMFILES64\dotnet\shared\Microsoft.NETCore.App\10.*"
   FindClose $0
-  ${If} $1 != ""
+  StrCmp $1 "" dotnet_not_found
+  dotnet_found:
     StrCpy $RuntimeFound 1
-  ${EndIf}
+  dotnet_not_found:
 FunctionEnd
 
 Function .onInit
   SetShellVarContext current
   StrCpy $RuntimeInstallWanted 0
+!ifdef WHALESONG_TEST_FORCE_RUNTIME_MISSING
+  ; 测试构建：静默安装没有自定义页，手动让安装段走「安装运行时」分支
+  StrCpy $RuntimeInstallWanted 1
+!endif
 
   ${IfNot} ${RunningX64}
-    MessageBox MB_OK|MB_ICONSTOP "${APP_NAME} 目前只提供 64 位 Windows 版本，无法在这台 32 位系统上安装。"
+    MessageBox MB_OK|MB_ICONSTOP "${APP_NAME} 目前只提供 64 位 Windows 版本，无法在这台 32 位系统上安装。" /SD IDOK
     Abort
   ${EndIf}
 
@@ -184,7 +224,7 @@ Function InstallDotNetRuntime
     Pop $1
   ${EndIf}
   ${If} $0 != 0
-    MessageBox MB_OK|MB_ICONEXCLAMATION "下载 .NET 10 运行时失败（错误码 $0）。$\r$\nWhaleSong 仍会安装，但需要你手动装好运行时后再启动：$\r$\n${DOTNET_DOWNLOAD_URL}"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "下载 .NET 10 运行时失败（错误码 $0）。$\r$\nWhaleSong 仍会安装，但需要你手动装好运行时后再启动：$\r$\n${DOTNET_DOWNLOAD_URL}" /SD IDOK
     Return
   ${EndIf}
 
@@ -197,12 +237,12 @@ Function InstallDotNetRuntime
   ${If} $RuntimeFound == 1
     DetailPrint ".NET 10 运行时安装完成"
   ${Else}
-    MessageBox MB_OK|MB_ICONEXCLAMATION "仍未检测到 .NET 10 运行时 —— 向导可能被取消或者没装完。$\r$\nWhaleSong 会照常安装，但装好运行时之前无法启动：$\r$\n${DOTNET_DOWNLOAD_URL}"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "仍未检测到 .NET 10 运行时 —— 向导可能被取消或者没装完。$\r$\nWhaleSong 会照常安装，但装好运行时之前无法启动：$\r$\n${DOTNET_DOWNLOAD_URL}" /SD IDOK
   ${EndIf}
   Return
 
 launch_failed:
-  MessageBox MB_OK|MB_ICONEXCLAMATION "无法启动 .NET 10 运行时安装器。$\r$\n请手动下载安装后再启动 WhaleSong：$\r$\n${DOTNET_DOWNLOAD_URL}"
+  MessageBox MB_OK|MB_ICONEXCLAMATION "无法启动 .NET 10 运行时安装器。$\r$\n请手动下载安装后再启动 WhaleSong：$\r$\n${DOTNET_DOWNLOAD_URL}" /SD IDOK
 FunctionEnd
 
 ; ---------------- 安装 ----------------

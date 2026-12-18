@@ -4,8 +4,10 @@
 
 .DESCRIPTION
     调用 makensis 把 installer/whalesong.nsi 编译成 WhaleSong 安装器：
-      · 输入是 framework-dependent 的发布目录（应已去掉 *.pdb）
+      · 输入是 framework-dependent 的发布目录（应已去掉 *.pdb，且已放好 LICENSE.txt）
       · 输出形如 WhaleSong-v0.1.0-win-x64-setup.exe
+    许可页需要 CRLF 的 LICENSE 文本：构建时会从仓库根目录的 LICENSE 生成一份临时副本传给
+    NSIS（不污染工作区）。
     需要 NSIS（实测 3.13，Chocolatey 的 nsis 包也是 3.13.0）。
     makensis 查找顺序：-Makensis 参数 → 环境变量 MAKENSIS → PATH →
     %ProgramFiles(x86)%\NSIS\makensis.exe → %ProgramFiles%\NSIS\makensis.exe。
@@ -22,6 +24,11 @@
 .PARAMETER Makensis
     显式指定 makensis.exe 路径（可选）。
 
+.PARAMETER TestForceMissingRuntime
+    仅用于本地验证「缺 .NET 10 运行时」分支：编译时定义
+    WHALESONG_TEST_FORCE_RUNTIME_MISSING，让检测一律按缺少运行时处理，且静默安装也会
+    下载并打开官方安装器。发版构建绝不使用。
+
 .EXAMPLE
     pwsh tools/build-installer.ps1 -Version 0.1.0 -OutputPath WhaleSong-v0.1.0-win-x64-setup.exe
 #>
@@ -35,7 +42,9 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $OutputPath,
 
-    [string] $Makensis
+    [string] $Makensis,
+
+    [switch] $TestForceMissingRuntime
 )
 
 $ErrorActionPreference = 'Stop'
@@ -67,6 +76,14 @@ $publishFull = (Resolve-Path -LiteralPath $PublishDir).Path
 if (-not (Test-Path -LiteralPath (Join-Path $publishFull 'WhaleSong.exe'))) {
     throw "发布目录里没有 WhaleSong.exe：$publishFull"
 }
+if (-not (Test-Path -LiteralPath (Join-Path $publishFull 'LICENSE.txt'))) {
+    throw "发布目录里没有 LICENSE.txt：$publishFull（先把仓库根目录的 LICENSE 复制成发布目录里的 LICENSE.txt）"
+}
+
+$licenseSource = Join-Path $repoRoot 'LICENSE'
+if (-not (Test-Path -LiteralPath $licenseSource)) {
+    throw "找不到 LICENSE：$licenseSource"
+}
 
 $iconPath = Join-Path $repoRoot 'src/WhaleSong/Assets/logo.ico'
 if (-not (Test-Path -LiteralPath $iconPath)) {
@@ -96,9 +113,26 @@ Write-Host "makensis: $Makensis"
 Write-Host "版本: $semver（版本资源 $viVersion）"
 Write-Host "发布目录: $publishFull"
 
-& $Makensis /V2 "/DVERSION=$semver" "/DVI_VERSION=$viVersion" "/DPUBLISH_DIR=$publishFull" "/DICON=$iconPath" "/DOUTFILE=$outFull" $nsiPath
-if ($LASTEXITCODE -ne 0) {
-    throw "makensis 失败（exit $LASTEXITCODE）"
+# NSIS 的 LicenseData 要求 DOS 文本格式（CRLF）；仓库里的 LICENSE 是 LF，生成一份临时 CRLF 副本
+$licenseText = [System.IO.File]::ReadAllText($licenseSource) -replace "`r?`n", "`r`n"
+$licenseTemp = Join-Path ([System.IO.Path]::GetTempPath()) ("whalesong-license-{0}.txt" -f [guid]::NewGuid().ToString('N'))
+[System.IO.File]::WriteAllText($licenseTemp, $licenseText, (New-Object System.Text.UTF8Encoding($false)))
+
+$extraDefines = @()
+if ($TestForceMissingRuntime) {
+    $extraDefines += '/DWHALESONG_TEST_FORCE_RUNTIME_MISSING=1'
+    Write-Warning '测试构建：强制按缺少 .NET 10 运行时处理（仅本地验证用，不要用于发版）'
+}
+
+try {
+    & $Makensis /V2 "/DVERSION=$semver" "/DVI_VERSION=$viVersion" "/DPUBLISH_DIR=$publishFull" `
+        "/DLICENSE_FILE=$licenseTemp" "/DICON=$iconPath" "/DOUTFILE=$outFull" @extraDefines $nsiPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "makensis 失败（exit $LASTEXITCODE）"
+    }
+}
+finally {
+    Remove-Item -LiteralPath $licenseTemp -Force -ErrorAction SilentlyContinue
 }
 if (-not (Test-Path -LiteralPath $outFull)) {
     throw "makensis 说成功了，但没有生成安装包：$outFull"

@@ -68,6 +68,14 @@ jobs:
         shell: pwsh
         run: Get-ChildItem publish -Recurse -File -Filter *.pdb | Remove-Item -Force
 
+      # MIT 许可要求再分发时附带版权声明与许可文本：LICENSE.txt 随两个 zip 与安装目录分发；
+      # NSIS 的许可页由 build-installer.ps1 另外生成一份 CRLF 临时副本（不落仓库）。
+      - name: 把 LICENSE 附进发布目录
+        shell: pwsh
+        run: |
+          Copy-Item LICENSE publish/selfcontained/LICENSE.txt
+          Copy-Item LICENSE publish/frameworkdependent/LICENSE.txt
+
       - name: 打包
         shell: pwsh
         run: |
