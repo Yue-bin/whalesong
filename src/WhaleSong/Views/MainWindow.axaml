@@ -20,13 +20,22 @@
         FontFamily="Microsoft YaHei UI, Segoe UI"
         FontSize="13">
 
+    <!-- 所有颜色都来自共享深色调色板；窗口自带 Resources 是为了无头测试里也能解析到 -->
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://WhaleSong/Themes/DarkPalette.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
     <Window.Styles>
         <!-- 音频会话存活指示点 -->
         <Style Selector="TextBlock.dot">
-            <Setter Property="Foreground" Value="#FF565D68" />
+            <Setter Property="Foreground" Value="{DynamicResource StatusDotIdleBrush}" />
         </Style>
         <Style Selector="TextBlock.dot.alive">
-            <Setter Property="Foreground" Value="#FF3DDC97" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentGreenBrush}" />
         </Style>
 
         <!-- 图标按钮：统一 30×30，零内边距，内容居中 -->
@@ -36,15 +45,15 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Background" Value="#16FFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource IconButtonBackgroundBrush}" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.icon:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#2EFFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource IconButtonHoverBrush}" />
         </Style>
         <Style Selector="Button.icon:pressed /template/ ContentPresenter">
-            <Setter Property="Background" Value="#3DFFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource IconButtonPressedBrush}" />
         </Style>
 
         <!-- 历史行里的极小按钮（置顶 / 重放）：透明底，只有悬停时才有一点反馈 -->
@@ -59,7 +68,7 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.pin:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#1FFFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
         </Style>
 
         <!-- 历史行的正文：整段可点，悬停给一点底色，点击填入输入框 -->
@@ -73,12 +82,12 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.rowtext:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#14FFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
         </Style>
 
         <!-- 输入框：去边框、贴合深色底；用一点蓝调代替被删掉的蓝色提示行 -->
         <Style Selector="TextBox.plain">
-            <Setter Property="Background" Value="#146EA8FE" />
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="11,0" />
@@ -87,7 +96,7 @@
             <Setter Property="FontSize" Value="13" />
         </Style>
         <Style Selector="TextBox.plain:focus">
-            <Setter Property="Background" Value="#246EA8FE" />
+            <Setter Property="Background" Value="{DynamicResource InputFocusBackgroundBrush}" />
         </Style>
 
         <!-- 音色选择器：压到和输入框同高；只显示两字名，宽度按其收窄 -->
@@ -108,16 +117,16 @@
             <Setter Property="Padding" Value="8,4" />
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="Height" Value="30" />
-            <Setter Property="Foreground" Value="#99FFFFFF" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSubtleBrush}" />
         </Style>
         <Style Selector="Button.onboarding-skip:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#1FFFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
         </Style>
     </Window.Styles>
 
     <Border CornerRadius="14"
-            Background="#F017181B"
-            BorderBrush="#26FFFFFF"
+            Background="{DynamicResource WindowBackgroundBrush}"
+            BorderBrush="{DynamicResource WindowBorderBrush}"
             BorderThickness="1"
             ClipToBounds="True">
         <Grid x:Name="RootGrid" RowDefinitions="Auto,Auto,Auto,Auto">
@@ -177,7 +186,7 @@
                         <ic:FluentIcon Icon="Play"
                                        IconVariant="Filled"
                                        IconSize="Size16"
-                                       Foreground="#F2FFFFFF" />
+                                       Foreground="{DynamicResource TextStrongBrush}" />
                     </Button>
 
                     <Button Classes="icon"
@@ -186,7 +195,7 @@
                         <ic:FluentIcon Icon="ArrowClockwise"
                                        IconVariant="Regular"
                                        IconSize="Size16"
-                                       Foreground="#D9FFFFFF" />
+                                       Foreground="{DynamicResource TextIconBrush}" />
                     </Button>
 
                     <Button Classes="icon"
@@ -199,7 +208,7 @@
                         -->
                         <Border Width="10" Height="10"
                                 CornerRadius="2"
-                                Background="#F2FFFFFF" />
+                                Background="{DynamicResource TextStrongBrush}" />
                     </Button>
 
                     <Button Classes="icon"
@@ -208,7 +217,7 @@
                         <ic:FluentIcon Icon="History"
                                        IconVariant="Regular"
                                        IconSize="Size16"
-                                       Foreground="#D9FFFFFF" />
+                                       Foreground="{DynamicResource TextIconBrush}" />
                     </Button>
 
                     <Button Classes="icon"
@@ -218,12 +227,12 @@
                             <ic:FluentIcon Icon="Pin"
                                            IconVariant="Filled"
                                            IconSize="Size16"
-                                           Foreground="#FF3DDC97"
+                                           Foreground="{DynamicResource AccentGreenBrush}"
                                            IsVisible="{Binding IsWindowPinned}" />
                             <ic:FluentIcon Icon="PinOff"
                                            IconVariant="Regular"
                                            IconSize="Size16"
-                                           Foreground="#66FFFFFF"
+                                           Foreground="{DynamicResource TextHintBrush}"
                                            IsVisible="{Binding IsWindowUnpinned}" />
                         </Panel>
                     </Button>
@@ -234,7 +243,7 @@
                         <ic:FluentIcon Icon="Settings"
                                        IconVariant="Regular"
                                        IconSize="Size16"
-                                       Foreground="#D9FFFFFF" />
+                                       Foreground="{DynamicResource TextIconBrush}" />
                     </Button>
 
                     <Button Classes="icon"
@@ -244,7 +253,7 @@
                         <ic:FluentIcon Icon="Dismiss"
                                        IconVariant="Regular"
                                        IconSize="Size16"
-                                       Foreground="#D9FFFFFF" />
+                                       Foreground="{DynamicResource TextIconBrush}" />
                     </Button>
                 </StackPanel>
 
@@ -286,13 +295,13 @@
                     <TextBlock Text="{Binding StatusText}"
                                IsVisible="{Binding IsStatusVisible}"
                                FontSize="11"
-                               Foreground="#7AFFFFFF"
+                               Foreground="{DynamicResource TextStatusBrush}"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding ErrorText}"
                                IsVisible="{Binding HasError}"
                                FontSize="11"
-                               Foreground="#FFF5A524"
+                               Foreground="{DynamicResource AccentOrangeBrush}"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
                 </Panel>
@@ -302,7 +311,7 @@
                            x:Name="BillingField"
                            Text="{Binding BillingText}"
                            FontSize="11"
-                           Foreground="#FF6EA8FE"
+                           Foreground="{DynamicResource AccentBlueBrush}"
                            VerticalAlignment="Center"
                            Margin="12,0,0,0" />
             </Grid>
@@ -318,16 +327,16 @@
                     Margin="12,0,12,10"
                     Padding="12,10"
                     CornerRadius="10"
-                    Background="#1A6EA8FE"
-                    BorderBrush="#406EA8FE"
+                    Background="{DynamicResource OnboardingBackgroundBrush}"
+                    BorderBrush="{DynamicResource OnboardingBorderBrush}"
                     BorderThickness="1">
                 <StackPanel Spacing="8">
                     <TextBlock Text="首次使用：先填一个 DeepSeek API Key"
                                FontSize="12"
-                               Foreground="#F2FFFFFF" />
+                               Foreground="{DynamicResource TextStrongBrush}" />
                     <TextBlock Text="没有 Key 时只能播放本地占位音。Key 会用 Windows DPAPI 加密存在本机，明文不落盘。"
                                FontSize="11"
-                               Foreground="#99FFFFFF"
+                               Foreground="{DynamicResource TextSubtleBrush}"
                                TextWrapping="Wrap" />
                     <Grid ColumnDefinitions="*,Auto,Auto">
                         <TextBox Grid.Column="0"
@@ -360,7 +369,7 @@
                     <TextBlock Text="{Binding OnboardingError}"
                                IsVisible="{Binding HasOnboardingError}"
                                FontSize="11"
-                               Foreground="#FFF5A524"
+                               Foreground="{DynamicResource AccentOrangeBrush}"
                                TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
@@ -369,8 +378,8 @@
             <Border Grid.Row="3"
                     x:Name="HistoryPanel"
                     IsVisible="{Binding IsHistoryOpen}"
-                    Background="#0AFFFFFF"
-                    BorderBrush="#1AFFFFFF"
+                    Background="{DynamicResource HistoryPanelBackgroundBrush}"
+                    BorderBrush="{DynamicResource HistoryPanelBorderBrush}"
                     BorderThickness="0,1,0,0"
                     Padding="15,11">
                 <DockPanel LastChildFill="True">
@@ -378,12 +387,12 @@
                         <TextBlock DockPanel.Dock="Left"
                                    Text="说过的话"
                                    FontSize="11"
-                                   Foreground="#7AFFFFFF"
+                                   Foreground="{DynamicResource TextStatusBrush}"
                                    VerticalAlignment="Center" />
                         <TextBlock DockPanel.Dock="Right"
                                    Text="{Binding CacheSummary}"
                                    FontSize="11"
-                                   Foreground="#5AFFFFFF"
+                                   Foreground="{DynamicResource TextFaintBrush}"
                                    VerticalAlignment="Center" />
                     </DockPanel>
 
@@ -406,12 +415,12 @@
                                                 <ic:FluentIcon Icon="Pin"
                                                                IconVariant="Filled"
                                                                IconSize="Size12"
-                                                               Foreground="#FF3DDC97"
+                                                               Foreground="{DynamicResource AccentGreenBrush}"
                                                                IsVisible="{Binding IsPinned}" />
                                                 <ic:FluentIcon Icon="Pin"
                                                                IconVariant="Regular"
                                                                IconSize="Size12"
-                                                               Foreground="#4DFFFFFF"
+                                                               Foreground="{DynamicResource TextPinIdleBrush}"
                                                                IsVisible="{Binding IsNotPinned}" />
                                             </Panel>
                                         </Button>
@@ -429,7 +438,7 @@
                                             <ic:FluentIcon Icon="Play"
                                                            IconVariant="Filled"
                                                            IconSize="Size16"
-                                                           Foreground="#D9FFFFFF" />
+                                                           Foreground="{DynamicResource TextIconBrush}" />
                                         </Button>
 
                                         <StackPanel DockPanel.Dock="Right"
@@ -442,7 +451,7 @@
                                             -->
                                             <TextBlock Text="{Binding VoiceDisplayName}"
                                                        FontSize="11"
-                                                       Foreground="#5AFFFFFF"
+                                                       Foreground="{DynamicResource TextFaintBrush}"
                                                        VerticalAlignment="Center" />
                                             <Button Classes="pin"
                                                     Command="{Binding DeleteCommand}"
@@ -450,7 +459,7 @@
                                                 <ic:FluentIcon Icon="Delete"
                                                                IconVariant="Regular"
                                                                IconSize="Size16"
-                                                               Foreground="#66FFFFFF" />
+                                                               Foreground="{DynamicResource TextHintBrush}" />
                                             </Button>
                                         </StackPanel>
 
@@ -460,7 +469,7 @@
                                                 ToolTip.Tip="点击填入输入框">
                                             <TextBlock Text="{Binding Text}"
                                                        FontSize="12"
-                                                       Foreground="#E0FFFFFF"
+                                                       Foreground="{DynamicResource TextBodyBrush}"
                                                        TextTrimming="CharacterEllipsis"
                                                        VerticalAlignment="Center" />
                                         </Button>

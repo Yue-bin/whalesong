@@ -9,16 +9,24 @@
         SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Background="#FF17181B"
+        Background="{DynamicResource DialogBackgroundBrush}"
         FontFamily="Microsoft YaHei UI, Segoe UI"
         FontSize="13">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://WhaleSong/Themes/DarkPalette.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
 
     <Border Padding="22">
         <StackPanel Spacing="20">
 
             <!-- ============ API Key ============ -->
             <StackPanel Spacing="8">
-                <TextBlock Text="DeepSeek API Key" FontSize="12" Foreground="#B3FFFFFF" />
+                <TextBlock Text="DeepSeek API Key" FontSize="12" Foreground="{DynamicResource TextLabelBrush}" />
                 <DockPanel LastChildFill="True">
                     <Button DockPanel.Dock="Right"
                             Content="清除"
@@ -40,13 +48,13 @@
                 </DockPanel>
                 <TextBlock Text="Key 会用 Windows DPAPI 加密后存在本机，明文不落盘。"
                            FontSize="11"
-                           Foreground="#66FFFFFF"
+                           Foreground="{DynamicResource TextHintBrush}"
                            TextWrapping="Wrap" />
             </StackPanel>
 
             <!-- ============ 计价口径 ============ -->
             <StackPanel Spacing="8">
-                <TextBlock Text="计价口径" FontSize="12" Foreground="#B3FFFFFF" />
+                <TextBlock Text="计价口径" FontSize="12" Foreground="{DynamicResource TextLabelBrush}" />
                 <ComboBox SelectedIndex="{Binding PriceBasisIndex}"
                           Height="32"
                           Width="300"
@@ -57,13 +65,13 @@
                 </ComboBox>
                 <TextBlock Text="折扣是限时的，随时可能结束；切到刊例价可以避免低估。"
                            FontSize="11"
-                           Foreground="#66FFFFFF"
+                           Foreground="{DynamicResource TextHintBrush}"
                            TextWrapping="Wrap" />
             </StackPanel>
 
             <!-- ============ 默认音色 ============ -->
             <StackPanel Spacing="8">
-                <TextBlock Text="默认音色" FontSize="12" Foreground="#B3FFFFFF" />
+                <TextBlock Text="默认音色" FontSize="12" Foreground="{DynamicResource TextLabelBrush}" />
                 <ComboBox ItemsSource="{Binding Voices}"
                           SelectedItem="{Binding SelectedVoice}"
                           Height="32"
@@ -80,14 +88,14 @@
 
             <!-- ============ 试听 ============ -->
             <StackPanel Spacing="8">
-                <TextBlock Text="试听" FontSize="12" Foreground="#B3FFFFFF" />
+                <TextBlock Text="试听" FontSize="12" Foreground="{DynamicResource TextLabelBrush}" />
                 <Button Content="试听一句"
                         Command="{Binding TestSpeakCommand}"
                         HorizontalAlignment="Left"
                         Padding="14,6" />
                 <TextBlock Text="走完整真实链路：会命中缓存或产生一次很小的费用。听到声音就说明 Key 与音频都通了。"
                            FontSize="11"
-                           Foreground="#66FFFFFF"
+                           Foreground="{DynamicResource TextHintBrush}"
                            TextWrapping="Wrap" />
             </StackPanel>
 
@@ -99,7 +107,7 @@
                         Padding="16,6" />
                 <TextBlock Text="{Binding StatusText}"
                            FontSize="11"
-                           Foreground="#8AFFFFFF"
+                           Foreground="{DynamicResource TextMutedBrush}"
                            TextWrapping="Wrap"
                            VerticalAlignment="Center"
                            Margin="0,0,12,0" />

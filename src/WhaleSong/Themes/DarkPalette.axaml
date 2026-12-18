@@ -1,0 +1,76 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+        WhaleSong 深色调色板。
+        这是唯一允许写字面量颜色的地方：三个窗口（MainWindow / SettingsWindow /
+        ConfirmSpeakWindow）都通过 Window.Resources 合并本文件，并用
+        {DynamicResource xxxBrush} 引用；测试里也会检查 Views 下不再出现硬编码颜色。
+
+        控件默认外观（ComboBox、按钮默认底、弹层、ToolTip、滚动条等）仍来自
+        Fluent2Theme，由 App.axaml 的 RequestedThemeVariant="Dark" 决定深浅；
+        这里只收拢我们自己在 XAML 里指定的那些颜色。
+
+        命名按用途：
+          Surface / Background —— 面板与窗口底色
+          Border / Overlay    —— 描边、悬停叠层
+          Text*               —— 不同层级的前景字色
+          Accent*             —— 蓝（计费/引导）、绿（在线/置顶）、橙（错误）
+    -->
+
+    <!-- ============ 窗口与面板底色 ============ -->
+    <!-- 主窗：F0 透明度的深色，保留无边框窗口的轻微通透感 -->
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#F017181B" />
+    <!-- 设置 / 确认对话框：不透明深色 -->
+    <SolidColorBrush x:Key="DialogBackgroundBrush" Color="#FF17181B" />
+    <SolidColorBrush x:Key="WindowBorderBrush" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="HistoryPanelBackgroundBrush" Color="#0AFFFFFF" />
+    <SolidColorBrush x:Key="HistoryPanelBorderBrush" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="OnboardingBackgroundBrush" Color="#1A6EA8FE" />
+    <SolidColorBrush x:Key="OnboardingBorderBrush" Color="#406EA8FE" />
+
+    <!-- ============ 输入框 ============ -->
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="#146EA8FE" />
+    <SolidColorBrush x:Key="InputFocusBackgroundBrush" Color="#246EA8FE" />
+
+    <!-- ============ 按钮与行悬停叠层 ============ -->
+    <SolidColorBrush x:Key="IconButtonBackgroundBrush" Color="#16FFFFFF" />
+    <SolidColorBrush x:Key="IconButtonHoverBrush" Color="#2EFFFFFF" />
+    <SolidColorBrush x:Key="IconButtonPressedBrush" Color="#3DFFFFFF" />
+    <!-- 小按钮（置顶 / 跳过）的悬停底 -->
+    <SolidColorBrush x:Key="SubtleHoverBrush" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="RowHoverBrush" Color="#14FFFFFF" />
+
+    <!-- ============ 文字 ============ -->
+    <!-- 标题、播放图标、停止方块：最亮一档 -->
+    <SolidColorBrush x:Key="TextStrongBrush" Color="#F2FFFFFF" />
+    <!-- 顶栏常规图标、历史重放图标 -->
+    <SolidColorBrush x:Key="TextIconBrush" Color="#D9FFFFFF" />
+    <!-- 历史行正文 -->
+    <SolidColorBrush x:Key="TextBodyBrush" Color="#E0FFFFFF" />
+    <!-- 确认对话框正文 -->
+    <SolidColorBrush x:Key="TextDialogBrush" Color="#E6FFFFFF" />
+    <!-- 设置窗口小节标签 -->
+    <SolidColorBrush x:Key="TextLabelBrush" Color="#B3FFFFFF" />
+    <!-- 引导条副文、跳过按钮 -->
+    <SolidColorBrush x:Key="TextSubtleBrush" Color="#99FFFFFF" />
+    <!-- 设置窗口状态文字 -->
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#8AFFFFFF" />
+    <!-- 状态条、历史区标题 -->
+    <SolidColorBrush x:Key="TextStatusBrush" Color="#7AFFFFFF" />
+    <!-- 设置窗口提示、未置顶图标、历史删除图标 -->
+    <SolidColorBrush x:Key="TextHintBrush" Color="#66FFFFFF" />
+    <!-- 历史缓存摘要、历史行音色 -->
+    <SolidColorBrush x:Key="TextFaintBrush" Color="#5AFFFFFF" />
+    <!-- 历史行未置顶图钉 -->
+    <SolidColorBrush x:Key="TextPinIdleBrush" Color="#4DFFFFFF" />
+
+    <!-- ============ 点缀色 ============ -->
+    <!-- 计费文字、引导条背景/描边也用它（带透明度） -->
+    <SolidColorBrush x:Key="AccentBlueBrush" Color="#FF6EA8FE" />
+    <!-- 在线状态点、已置顶图钉 -->
+    <SolidColorBrush x:Key="AccentGreenBrush" Color="#FF3DDC97" />
+    <!-- 错误文字 -->
+    <SolidColorBrush x:Key="AccentOrangeBrush" Color="#FFF5A524" />
+    <!-- 未就绪状态点 -->
+    <SolidColorBrush x:Key="StatusDotIdleBrush" Color="#FF565D68" />
+</ResourceDictionary>

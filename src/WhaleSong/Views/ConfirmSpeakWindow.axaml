@@ -8,15 +8,23 @@
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         Topmost="True"
-        Background="#FF17181B"
+        Background="{DynamicResource DialogBackgroundBrush}"
         FontFamily="Microsoft YaHei UI, Segoe UI"
         FontSize="13">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://WhaleSong/Themes/DarkPalette.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
 
     <Border Padding="20">
         <StackPanel Spacing="18">
             <TextBlock x:Name="MessageText"
                        TextWrapping="Wrap"
-                       Foreground="#E6FFFFFF"
+                       Foreground="{DynamicResource TextDialogBrush}"
                        FontSize="13" />
 
             <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
