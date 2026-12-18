@@ -21,19 +21,17 @@ public sealed class WasapiAudioOutput : IAudioOutput
 {
     private const int PcmSampleRate = 24000; // DeepSeek TTS pcm 输出：24kHz / 16-bit / 单声道
 
-    private readonly BufferedWaveProvider _buffer;
+    private readonly PcmQueueWaveProvider _buffer;
     private WasapiPlayer? _player;
     private bool _disposed;
 
     public WasapiAudioOutput()
     {
-        _buffer = new BufferedWaveProvider(
-            new WaveFormat(PcmSampleRate, 16, 1),
-            TimeSpan.FromSeconds(60))
-        {
-            DiscardOnBufferOverflow = true,
-            ReadFully = true,
-        };
+        // 用无上限的块队列，而不是固定容量的 BufferedWaveProvider：
+        // 后者 60 秒就满、DiscardOnBufferOverflow 会把长音频的尾巴静默丢掉
+        // （实测「读一半就停」）。Read 始终返回满长度、不足处填静音，
+        // 渲染会话因此不会因缓冲空而中断。
+        _buffer = new PcmQueueWaveProvider(PcmSampleRate);
     }
 
     public int SampleRate => PcmSampleRate;
@@ -95,13 +93,13 @@ public sealed class WasapiAudioOutput : IAudioOutput
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (pcm.Length == 0) return;
-        _buffer.AddSamples(pcm, 0, pcm.Length);
+        _buffer.AddSamples(pcm);
     }
 
     public void StopAndClear()
     {
         if (_disposed) return;
-        _buffer.ClearBuffer();
+        _buffer.Clear();
     }
 
     public void Dispose()
