@@ -100,8 +100,70 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(IsStatusVisible));
     }
 
-    /// <summary>首次运行（既没配 Key、也没走过引导）时，由 View 层自动弹一次设置窗。</summary>
-    public bool ShouldOpenSettingsOnStartup { get; private set; }
+    /// <summary>
+    /// 初次启动的内嵌引导条是否可见：还没配置 API Key、也没走过引导（跳过或填过）。
+    /// 以前是自动弹设置窗，用户反馈希望就在主窗里填 —— 于是改成主窗里的一条蓝色引导条。
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsOnboardingVisible { get; set; }
+
+    [ObservableProperty]
+    public partial string OnboardingKeyInput { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string OnboardingError { get; set; } = string.Empty;
+
+    public bool HasOnboardingError => OnboardingError.Length > 0;
+
+    partial void OnOnboardingErrorChanged(string value) => OnPropertyChanged(nameof(HasOnboardingError));
+
+    /// <summary>引导条里点「保存」：存进 DPAPI，收起引导条并记为已走过引导。</summary>
+    [RelayCommand]
+    private void SaveOnboardingKey()
+    {
+        var key = OnboardingKeyInput.Trim();
+        if (key.Length == 0)
+        {
+            OnboardingError = "请先粘贴 DeepSeek API Key（sk-…）";
+            return;
+        }
+
+        try
+        {
+            _keyStore.Save(key);
+        }
+        catch (Exception ex)
+        {
+            OnboardingError = $"保存失败：{ex.Message}";
+            return;
+        }
+
+        OnboardingKeyInput = string.Empty;
+        OnboardingError = string.Empty;
+        CompleteOnboarding();
+
+        // 合成器已经从占位音切到真接口，状态文字跟着更新
+        StatusText = _audio.IsSessionAlive ? BuildStatusText() : StatusText;
+    }
+
+    /// <summary>
+    /// 引导条里点「跳过」：不填 Key 也能用（只是播放本地占位音），以后可在设置里补。
+    /// 跳过也算走过引导，不再重复出现。
+    /// </summary>
+    [RelayCommand]
+    private void SkipOnboarding()
+    {
+        OnboardingError = string.Empty;
+        CompleteOnboarding();
+    }
+
+    private void CompleteOnboarding()
+    {
+        IsOnboardingVisible = false;
+        if (_state.HasCompletedFirstRun) return;
+        _state.HasCompletedFirstRun = true;
+        Persist();
+    }
 
     /// <summary>
     /// 窗口是否**置顶**（始终在最上层）。默认置顶：它是开黑时用的悬浮条，被盖住就没意义了。
@@ -156,7 +218,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         SelectedVoice = Voices.FirstOrDefault(v => v.Id == _settings.DefaultVoiceId) ?? Voices[0];
 
-        ShouldOpenSettingsOnStartup = !_state.HasCompletedFirstRun && !_keyStore.HasKey;
+        IsOnboardingVisible = !_state.HasCompletedFirstRun && !_keyStore.HasKey;
 
         StatusText = "音频启动中…";
 
@@ -213,14 +275,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         return true;
     }
 
-    /// <summary>首次运行引导已展示过，记下来，之后不再自动弹设置窗。</summary>
-    public void MarkFirstRunCompleted()
-    {
-        if (_state.HasCompletedFirstRun) return;
-        _state.HasCompletedFirstRun = true;
-        Persist();
-    }
-
     /// <summary>
     /// 状态条文字。刻意不写「· DeepSeek TTS」—— 能用的只有它，写出来是冗余信息；
     /// 只有没配 Key（正在放占位音）时才补一句，那才是用户需要知道的异常状态。
@@ -240,6 +294,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         Persist();
 
         RefreshBilling();
+
+        // 在设置窗里补了 Key：首启引导条也该收了
+        if (IsOnboardingVisible && _keyStore.HasKey) CompleteOnboarding();
 
         // 合成器状态可能变了（没 Key ↔ 有 Key），状态文字跟着更新
         StatusText = _audio.IsSessionAlive ? BuildStatusText() : StatusText;

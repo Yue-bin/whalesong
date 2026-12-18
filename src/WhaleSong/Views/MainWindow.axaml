@@ -10,7 +10,6 @@
         x:DataType="vm:MainWindowViewModel"
         Title="WhaleSong"
         Icon="avares://WhaleSong/Assets/logo.ico"
-        Opened="OnWindowOpened"
         Width="{Binding WindowWidth}"
         SizeToContent="Height"
         Topmost="{Binding IsWindowPinned}"
@@ -101,6 +100,19 @@
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
+
+        <!-- 首启引导条里的「跳过」：低调的文字按钮 -->
+        <Style Selector="Button.onboarding-skip">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Foreground" Value="#99FFFFFF" />
+        </Style>
+        <Style Selector="Button.onboarding-skip:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#1FFFFFFF" />
+        </Style>
     </Window.Styles>
 
     <Border CornerRadius="14"
@@ -108,7 +120,7 @@
             BorderBrush="#26FFFFFF"
             BorderThickness="1"
             ClipToBounds="True">
-        <Grid x:Name="RootGrid" RowDefinitions="Auto,Auto,Auto">
+        <Grid x:Name="RootGrid" RowDefinitions="Auto,Auto,Auto,Auto">
 
             <!-- ================= 常驻小条 ================= -->
             <!--
@@ -295,9 +307,68 @@
                            Margin="12,0,0,0" />
             </Grid>
 
-            <!-- ================= 可展开历史 ================= -->
+            <!-- ================= 首启引导（内嵌，不弹窗） ================= -->
+            <!--
+              第一次启动且没有 Key 时出现：就地填 DeepSeek API Key，或者跳过（用占位音）。
+              蓝色调作为面板的点缀色；填了/跳过后收起，窗口高度由 SizeToContent 自动缩回。
+            -->
             <Border Grid.Row="2"
-                    x:Name="HistoryPanel"                    IsVisible="{Binding IsHistoryOpen}"
+                    x:Name="OnboardingPanel"
+                    IsVisible="{Binding IsOnboardingVisible}"
+                    Margin="12,0,12,10"
+                    Padding="12,10"
+                    CornerRadius="10"
+                    Background="#1A6EA8FE"
+                    BorderBrush="#406EA8FE"
+                    BorderThickness="1">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="首次使用：先填一个 DeepSeek API Key"
+                               FontSize="12"
+                               Foreground="#F2FFFFFF" />
+                    <TextBlock Text="没有 Key 时只能播放本地占位音。Key 会用 Windows DPAPI 加密存在本机，明文不落盘。"
+                               FontSize="11"
+                               Foreground="#99FFFFFF"
+                               TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                        <TextBox Grid.Column="0"
+                                 x:Name="OnboardingKeyBox"
+                                 Classes="plain"
+                                 Text="{Binding OnboardingKeyInput}"
+                                 PasswordChar="•"
+                                 PlaceholderText="sk-…"
+                                 Height="30"
+                                 FontSize="12"
+                                 KeyDown="OnOnboardingKeyDown" />
+                        <Button Grid.Column="1"
+                                Content="保存"
+                                Command="{Binding SaveOnboardingKeyCommand}"
+                                Margin="6,0,0,0"
+                                Padding="12,4" />
+                        <Button Grid.Column="2"
+                                Classes="onboarding-skip"
+                                Content="跳过"
+                                Command="{Binding SkipOnboardingCommand}"
+                                Margin="6,0,0,0"
+                                ToolTip.Tip="跳过：先不填 Key，用本地占位音；以后可在设置里补" />
+                    </Grid>
+                    <DockPanel LastChildFill="False">
+                        <HyperlinkButton Content="去 DeepSeek 平台获取 API Key ↗"
+                                         NavigateUri="https://platform.deepseek.com/api_keys"
+                                         FontSize="11"
+                                         Padding="0,2" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding OnboardingError}"
+                               IsVisible="{Binding HasOnboardingError}"
+                               FontSize="11"
+                               Foreground="#FFF5A524"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- ================= 可展开历史 ================= -->
+            <Border Grid.Row="3"
+                    x:Name="HistoryPanel"
+                    IsVisible="{Binding IsHistoryOpen}"
                     Background="#0AFFFFFF"
                     BorderBrush="#1AFFFFFF"
                     BorderThickness="0,1,0,0"
@@ -408,7 +479,7 @@
               高度不开放拉伸：折叠/展开是内容决定的，不是用户决定的。
             -->
             <Border Grid.Row="0"
-                    Grid.RowSpan="3"
+                    Grid.RowSpan="4"
                     x:Name="ResizeGrip"
                     Width="6"
                     HorizontalAlignment="Right"

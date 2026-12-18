@@ -18,14 +18,13 @@ internal sealed class UiTestContext : IDisposable
     private readonly string _dir;
 
     /// <param name="confirm">确认框；不传时用「永远确认」。需要测「拒绝」的用例自己传一个。</param>
-    public UiTestContext(IConfirmDialog? confirm = null)
+    /// <param name="firstRunCompleted">是否预先把「首启引导已完成」写进去；测引导条时传 false。</param>
+    public UiTestContext(IConfirmDialog? confirm = null, bool firstRunCompleted = true)
     {
         _dir = TestPaths.CreateTempDirectory("ui");
 
-        // 预先写好「首次引导已完成」，否则主窗 Opened 会尝试弹出模态设置窗，
-        // 在无头测试里会挂住。
-        var store = new StateStore(Path.Combine(_dir, "state.json"));
-        store.Save(new AppState { HasCompletedFirstRun = true });
+        StateStore = new StateStore(Path.Combine(_dir, "state.json"));
+        StateStore.Save(new AppState { HasCompletedFirstRun = firstRunCompleted });
 
         Cache = new AudioCache(Path.Combine(_dir, "cache"));
         KeyStore = new ApiKeyStore(
@@ -36,11 +35,13 @@ internal sealed class UiTestContext : IDisposable
             new FakeAudioOutput(),
             new FakeTtsClient(),
             Cache,
-            store,
+            StateStore,
             confirm ?? new AlwaysConfirmDialog(),
             new AppSettings(),
             KeyStore);
     }
+
+    public StateStore StateStore { get; }
 
     public AudioCache Cache { get; }
 

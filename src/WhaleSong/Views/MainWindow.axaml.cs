@@ -64,21 +64,6 @@ public partial class MainWindow : Window
         return false;
     }
 
-    /// <summary>
-    /// 首次运行自动弹一次设置窗，把「没有 Key 就什么都不会发生」这件事挡在最前面。
-    /// 只弹一次：弹之前就把标记落盘，即使用户当场关掉也不会反复骚扰。
-    /// </summary>
-    private async void OnWindowOpened(object? sender, EventArgs e)
-    {
-        AttachViewModel();
-
-        if (_viewModel is null) return;
-        if (!_viewModel.ShouldOpenSettingsOnStartup) return;
-
-        _viewModel.MarkFirstRunCompleted();
-        await OpenSettingsAsync(_viewModel);
-    }
-
     private async void OnSettingsClick(object? sender, RoutedEventArgs e)
     {
         if (_viewModel is null) return;
@@ -93,6 +78,14 @@ public partial class MainWindow : Window
 
     /// <summary>点了历史行的正文：把焦点交给输入框（文字已经由 FillCommand 填进去了）。</summary>
     private void OnHistoryRowClick(object? sender, RoutedEventArgs e) => InputBox?.Focus();
+
+    /// <summary>引导条输入框里按 Enter 直接保存，不让 Enter 落到默认的「播放」按钮上。</summary>
+    private void OnOnboardingKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || _viewModel is null) return;
+        _viewModel.SaveOnboardingKeyCommand.Execute(null);
+        e.Handled = true;
+    }
 
     /// <summary>
     /// 粘贴多行文本时接管默认行为。
