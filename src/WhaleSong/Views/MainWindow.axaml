@@ -76,9 +76,9 @@
             <Setter Property="Background" Value="#14FFFFFF" />
         </Style>
 
-        <!-- 输入框：去边框、贴合深色底 -->
+        <!-- 输入框：去边框、贴合深色底；用一点蓝调代替被删掉的蓝色提示行 -->
         <Style Selector="TextBox.plain">
-            <Setter Property="Background" Value="#12FFFFFF" />
+            <Setter Property="Background" Value="#146EA8FE" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="11,0" />
@@ -86,12 +86,15 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="FontSize" Value="13" />
         </Style>
+        <Style Selector="TextBox.plain:focus">
+            <Setter Property="Background" Value="#246EA8FE" />
+        </Style>
 
-        <!-- 音色选择器：压到和输入框同高 -->
+        <!-- 音色选择器：压到和输入框同高；收起态只显示两个字 -->
         <Style Selector="ComboBox.compact">
             <Setter Property="Height" Value="32" />
             <Setter Property="MinHeight" Value="32" />
-            <Setter Property="Width" Value="120" />
+            <Setter Property="Width" Value="84" />
             <Setter Property="Padding" Value="10,0" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="CornerRadius" Value="8" />
@@ -148,18 +151,22 @@
                               ItemsSource="{Binding Voices}"
                               SelectedItem="{Binding SelectedVoice}"
                               VerticalContentAlignment="Center">
+                        <!--
+                          收起态只显示两字名（宽度按它定）；
+                          下拉列表里显示带性别的全名。
+                          两个模板分开写在 Avalonia 里是标准做法（SelectionBoxItemTemplate）。
+                        -->
+                        <ComboBox.SelectionBoxItemTemplate>
+                            <DataTemplate x:DataType="vm:TtsVoice">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.SelectionBoxItemTemplate>
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:TtsVoice">
                                 <TextBlock Text="{Binding DisplayName}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
-
-                    <TextBlock Text="{Binding BillingText}"
-                               FontSize="11"
-                               Foreground="#8AFFFFFF"
-                               VerticalAlignment="Center"
-                               Margin="4,0,2,0" />
 
                     <Button Classes="icon"
                             Command="{Binding SendCommand}"
@@ -169,6 +176,15 @@
                                        IconVariant="Filled"
                                        IconSize="Size16"
                                        Foreground="#F2FFFFFF" />
+                    </Button>
+
+                    <Button Classes="icon"
+                            Command="{Binding RegenerateCommand}"
+                            ToolTip.Tip="重新生成（忽略缓存，重新合成当前文本）">
+                        <ic:FluentIcon Icon="ArrowClockwise"
+                                       IconVariant="Regular"
+                                       IconSize="Size16"
+                                       Foreground="#D9FFFFFF" />
                     </Button>
 
                     <Button Classes="icon"
@@ -240,57 +256,52 @@
 
             <!-- ================= 状态区 ================= -->
             <!--
-              两行而不是一行：实测把「会话状态 + 提示 + 会话汇总」挤在同一行时，
-              文字会互相压盖（DockPanel 的填充子项在空间不足时会溢出到右侧元素上）。
-              改成 Grid 显式分列 + 两行，长文本在星号列里截断。
-              Background="Transparent" 是为了让整片区域可命中、从而能拖动窗口。
+              一行就够：左状态点 + 状态/错误文字（互相顶替，避免多占一行），
+              右下角是唯一的计费字段（输入时显示预估，发完显示实际）。
+              原先那行蓝色的 OOPZ 提醒已移除 —— 那是文档该说的话，不是常驻面板该占的空间；
+              蓝色改由输入框聚焦底色与计费文字承担。
+              Background="Transparent" 使整片区域可命中，从而能拖动窗口。
             -->
             <Grid Grid.Row="1"
-                  RowDefinitions="Auto,Auto"
+                  x:Name="StatusRow"
+                  ColumnDefinitions="Auto,*,Auto"
                   Margin="15,0,15,9"
                   Background="Transparent"
                   Cursor="SizeAll"
                   PointerPressed="OnBarPointerPressed">
 
-                <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto">
-                    <TextBlock Grid.Column="0"
-                               Classes="dot"
-                               Classes.alive="{Binding IsSessionAlive}"
-                               Text="●"
-                               FontSize="9"
-                               VerticalAlignment="Center"
-                               Margin="0,0,7,0" />
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding StatusText}"
-                               FontSize="11"
-                               Foreground="#7AFFFFFF"
-                               VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="2"
-                               Text="{Binding SessionSummary}"
-                               FontSize="11"
-                               Foreground="#7AFFFFFF"
-                               VerticalAlignment="Center"
-                               Margin="12,0,0,0" />
-                </Grid>
+                <TextBlock Grid.Column="0"
+                           Classes="dot"
+                           Classes.alive="{Binding IsSessionAlive}"
+                           Text="●"
+                           FontSize="9"
+                           VerticalAlignment="Center"
+                           Margin="0,0,7,0" />
 
-                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,3,0,0">
-                    <TextBlock Grid.Column="0"
-                               Text="{Binding HintText}"
-                               IsVisible="{Binding IsHintVisible}"
+                <!-- 状态文字与错误文字共用一个格子，谁出现谁占 -->
+                <Panel Grid.Column="1" ClipToBounds="True">
+                    <TextBlock Text="{Binding StatusText}"
+                               IsVisible="{Binding IsStatusVisible}"
                                FontSize="11"
-                               Foreground="#FF6EA8FE"
+                               Foreground="#7AFFFFFF"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding ErrorText}"
+                    <TextBlock Text="{Binding ErrorText}"
+                               IsVisible="{Binding HasError}"
                                FontSize="11"
                                Foreground="#FFF5A524"
                                VerticalAlignment="Center"
-                               Margin="12,0,0,0"
-                               MaxWidth="420"
                                TextTrimming="CharacterEllipsis" />
-                </Grid>
+                </Panel>
+
+                <!-- 计费：全局面板里唯一的费用字段 -->
+                <TextBlock Grid.Column="2"
+                           x:Name="BillingField"
+                           Text="{Binding BillingText}"
+                           FontSize="11"
+                           Foreground="#FF6EA8FE"
+                           VerticalAlignment="Center"
+                           Margin="12,0,0,0" />
             </Grid>
 
             <!-- ================= 可展开历史 ================= -->
@@ -377,6 +388,14 @@
                                                        FontSize="11"
                                                        Foreground="#5AFFFFFF"
                                                        VerticalAlignment="Center" />
+                                            <Button Classes="pin"
+                                                    Command="{Binding DeleteCommand}"
+                                                    ToolTip.Tip="删除这条记录（会二次确认）">
+                                                <ic:FluentIcon Icon="Delete"
+                                                               IconVariant="Regular"
+                                                               IconSize="Size16"
+                                                               Foreground="#66FFFFFF" />
+                                            </Button>
                                         </StackPanel>
 
                                         <Button Classes="rowtext"

@@ -220,4 +220,34 @@ public sealed class SpeechPipelineTests : IDisposable
 
         Assert.Equal(0m, outcome.CostYuan);
     }
+
+    /// <summary>
+    /// 「重新生成」按钮的行为：忽略缓存重新合成，并把新音频覆盖进同键缓存，
+    /// 此后正常播放拿到的就是新音频。
+    /// </summary>
+    [Fact]
+    public async Task BypassCache_RegeneratesAndOverwritesCachedEntry()
+    {
+        var (pipeline, tts, cache) = Build();
+
+        var first = await pipeline.SpeakAsync("你好", "stella", 4, CancellationToken.None);
+        Assert.False(first.CacheHit);
+        Assert.Equal(1, tts.CallCount);
+
+        var cached = await pipeline.SpeakAsync("你好", "stella", 4, CancellationToken.None);
+        Assert.True(cached.CacheHit);
+        Assert.Equal(1, tts.CallCount);
+
+        // 绕过缓存：必须再合成一次、产生费用
+        var regenerated = await pipeline.SpeakAsync("你好", "stella", 4, CancellationToken.None, bypassCache: true);
+        Assert.False(regenerated.CacheHit);
+        Assert.Equal(2, tts.CallCount);
+        Assert.True(regenerated.CostYuan > 0m);
+
+        // 覆盖后，正常播放又命中缓存，且不再调接口
+        var after = await pipeline.SpeakAsync("你好", "stella", 4, CancellationToken.None);
+        Assert.True(after.CacheHit);
+        Assert.Equal(2, tts.CallCount);
+        Assert.Equal(1, cache.Count);
+    }
 }

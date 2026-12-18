@@ -25,13 +25,15 @@ public sealed partial class HistoryRow : ObservableObject
         PinRecord? pin,
         ICommand playCommand,
         ICommand togglePinCommand,
-        ICommand fillCommand)
+        ICommand fillCommand,
+        ICommand deleteCommand)
     {
         Record = record;
         Pin = pin;
         PlayCommand = playCommand;
         TogglePinCommand = togglePinCommand;
         FillCommand = fillCommand;
+        DeleteCommand = deleteCommand;
 
         // partial 属性没有可访问的 _field，只能走属性赋值；
         // 构造期间还没有订阅者，触发一次通知无副作用。
@@ -49,6 +51,9 @@ public sealed partial class HistoryRow : ObservableObject
 
     /// <summary>点一下把这句话填回输入框（可以改完再回车）。</summary>
     public ICommand FillCommand { get; }
+
+    /// <summary>删除这条记录（会弹二次确认）。</summary>
+    public ICommand DeleteCommand { get; }
 
     [ObservableProperty]
     public partial bool IsPinned { get; set; }

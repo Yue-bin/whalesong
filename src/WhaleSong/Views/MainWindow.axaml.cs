@@ -18,6 +18,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContextChanged += (_, _) => AttachViewModel();
+
+        // 用代码订阅粘贴事件（XAML 属性写法报 AVLN3000：事件签名是 PastingFromClipboardEventArgs，
+        // 而 XAML 编译器只认 EventHandler<RoutedEventArgs> 形式）。
+        InputBox.PastingFromClipboard += OnInputPastingFromClipboard;
     }
 
     /// <summary>
@@ -90,6 +94,84 @@ public partial class MainWindow : Window
 
     /// <summary>点了历史行的正文：把焦点交给输入框（文字已经由 FillCommand 填进去了）。</summary>
     private void OnHistoryRowClick(object? sender, RoutedEventArgs e) => InputBox?.Focus();
+
+    /// <summary>
+    /// 粘贴多行文本时接管默认行为。
+    ///
+    /// 默认（AcceptsReturn=False）会在**第一个换行处截断** —— 整段粘贴只剩第一行，
+    /// 用户实测踩过。这里把换行折成一个空格再插到当前选区，内容一个字都不丢；
+    /// 单行文本仍走默认行为。
+    ///
+    /// Avalonia 12 的两个事实：事件声明是 EventHandler&lt;RoutedEventArgs&gt;
+    /// （实际抛出 PastingFromClipboardEventArgs，需要模式匹配下来）；
+    /// IClipboard 也不再有 GetTextAsync，改为 TryGetDataAsync() + TryGetTextAsync()。
+    /// </summary>
+    private async void OnInputPastingFromClipboard(object? sender, RoutedEventArgs e)
+    {
+        if (e is not PastingFromClipboardEventArgs pasting) return;
+
+        string? text;
+        try
+        {
+            var clipboard = pasting.Clipboard;
+            if (clipboard is null) return;
+
+            using var data = await clipboard.TryGetDataAsync();
+            if (data is null) return;
+            text = await data.TryGetTextAsync();
+        }
+        catch
+        {
+            return;
+        }
+
+        if (string.IsNullOrEmpty(text)) return;
+        if (text.IndexOf('\r') < 0 && text.IndexOf('\n') < 0) return;
+
+        e.Handled = true;
+
+        var normalized = NormalizePastedText(text);
+        var box = InputBox;
+        var current = box.Text ?? string.Empty;
+        var start = Math.Clamp(Math.Min(box.SelectionStart, box.SelectionEnd), 0, current.Length);
+        var end = Math.Clamp(Math.Max(box.SelectionStart, box.SelectionEnd), start, current.Length);
+
+        box.Text = current[..start] + normalized + current[end..];
+        box.CaretIndex = start + normalized.Length;
+    }
+
+    /// <summary>
+    /// 把一段多行文本折成单行：每个换行（连同它前后的空白）折成一个空格。
+    /// 纯函数，便于单测。
+    /// </summary>
+    internal static string NormalizePastedText(string text)
+    {
+        var builder = new System.Text.StringBuilder(text.Length);
+        var pendingBreak = false;
+
+        foreach (var ch in text)
+        {
+            if (ch is '\r' or '\n')
+            {
+                pendingBreak = true;
+
+                // 换行前面的空白一并吃掉，避免拼出多个空格
+                while (builder.Length > 0 && char.IsWhiteSpace(builder[^1])) builder.Length--;
+                continue;
+            }
+
+            if (pendingBreak)
+            {
+                if (char.IsWhiteSpace(ch)) continue; // 换行后的缩进也吃掉
+                if (builder.Length > 0) builder.Append(' ');
+                pendingBreak = false;
+            }
+
+            builder.Append(ch);
+        }
+
+        return builder.ToString();
+    }
 
     /// <summary>
     /// 窗口由 View 层创建，ViewModel 只负责提供它的 ViewModel ——

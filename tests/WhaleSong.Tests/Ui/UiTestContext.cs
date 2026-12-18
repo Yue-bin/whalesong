@@ -17,7 +17,8 @@ internal sealed class UiTestContext : IDisposable
 {
     private readonly string _dir;
 
-    public UiTestContext()
+    /// <param name="confirm">确认框；不传时用「永远确认」。需要测「拒绝」的用例自己传一个。</param>
+    public UiTestContext(IConfirmDialog? confirm = null)
     {
         _dir = TestPaths.CreateTempDirectory("ui");
 
@@ -36,7 +37,7 @@ internal sealed class UiTestContext : IDisposable
             new FakeTtsClient(),
             Cache,
             store,
-            new AlwaysConfirmDialog(),
+            confirm ?? new AlwaysConfirmDialog(),
             new AppSettings(),
             KeyStore);
     }

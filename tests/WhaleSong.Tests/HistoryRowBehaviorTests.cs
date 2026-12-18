@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using WhaleSong.Persistence;
 using WhaleSong.Tests.Ui;
@@ -58,5 +59,40 @@ public sealed class HistoryRowBehaviorTests
         vm.AppendHistory(Record("同一句", "tide", "暗潮 · 男声", 2));
 
         Assert.Equal(2, vm.Rows.Count);
+    }
+
+    /// <summary>删除必须先过确认：确认了就删掉。</summary>
+    [AvaloniaFact]
+    public async Task DeleteHistory_AfterConfirmation_RemovesRow()
+    {
+        using var ctx = new UiTestContext(); // 默认的 AlwaysConfirmDialog 会确认
+        var vm = ctx.ViewModel;
+
+        vm.AppendHistory(Record("要删的", "stella", "海星 · 女声", 1));
+        Assert.Single(vm.Rows);
+
+        await vm.DeleteHistoryAsync(vm.Rows[0].Record);
+
+        Assert.Empty(vm.Rows);
+    }
+
+    /// <summary>拒绝确认时不能删。</summary>
+    [AvaloniaFact]
+    public async Task DeleteHistory_WhenDeclined_KeepsRow()
+    {
+        using var ctx = new UiTestContext(new RefusingConfirmDialog());
+        var vm = ctx.ViewModel;
+
+        vm.AppendHistory(Record("别删", "stella", "海星 · 女声", 1));
+
+        await vm.DeleteHistoryAsync(vm.Rows[0].Record);
+
+        Assert.Single(vm.Rows);
+    }
+
+    private sealed class RefusingConfirmDialog : WhaleSong.ViewModels.IConfirmDialog
+    {
+        public Task<bool> ConfirmAsync(string title, string message)
+            => Task.FromResult(false);
     }
 }

@@ -33,8 +33,8 @@ namespace WhaleSong.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
-    private const double CollapsedHeight = 108;
-    private const double ExpandedHeight = 468;
+    private const double CollapsedHeight = 88;
+    private const double ExpandedHeight = 448;
 
     /// <summary>窗口宽度可拉伸的范围与默认值。下限取 640：再窄输入框就只剩几十像素，没法用。</summary>
     public const double MinWindowWidth = 640;
@@ -55,9 +55,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private readonly AppState _state;
 
     private CancellationTokenSource? _inFlight;
-    private int _sessionBillingChars;
-    private decimal _sessionCost;
-    private decimal _sessionCostSaved;
     private bool _disposed;
 
     [ObservableProperty]
@@ -91,25 +88,23 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial string ErrorText { get; set; } = string.Empty;
 
+    /// <summary>计费：右下角那一块。输入时是预估（带 ≈），发完是本次实际。</summary>
     [ObservableProperty]
     public partial string BillingText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string SessionSummary { get; set; } = string.Empty;
-
-    [ObservableProperty]
     public partial string CacheSummary { get; set; } = string.Empty;
 
-    /// <summary>常驻的引导/提醒文案。与 <see cref="ErrorText"/> 互斥显示。</summary>
-    [ObservableProperty]
-    public partial string HintText { get; set; } = string.Empty;
+    /// <summary>有错误时状态文字让位给错误文字（同一行，不额外占高度）。</summary>
+    public bool HasError => ErrorText.Length > 0;
 
-    /// <summary>错误优先：有错误时不显示提醒，避免两段文字挤在一行。</summary>
-    public bool IsHintVisible => HintText.Length > 0 && ErrorText.Length == 0;
+    public bool IsStatusVisible => ErrorText.Length == 0;
 
-    partial void OnHintTextChanged(string value) => OnPropertyChanged(nameof(IsHintVisible));
-
-    partial void OnErrorTextChanged(string value) => OnPropertyChanged(nameof(IsHintVisible));
+    partial void OnErrorTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasError));
+        OnPropertyChanged(nameof(IsStatusVisible));
+    }
 
     /// <summary>首次运行（既没配 Key、也没走过引导）时，由 View 层自动弹一次设置窗。</summary>
     public bool ShouldOpenSettingsOnStartup { get; private set; }
@@ -183,10 +178,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         StatusText = "音频启动中…";
 
-        RefreshHint();
         RebuildRows();
         RefreshBilling();
-        RefreshSessionSummary();
         RefreshCacheSummary();
 
         _pollTimer = new DispatcherTimer(
@@ -199,8 +192,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// <summary>官方只有两个音色，没有自定义音色、没有语速参数。</summary>
     public static IReadOnlyList<TtsVoice> AvailableVoices { get; } =
     [
-        new TtsVoice("stella", "海星 · 女声"),
-        new TtsVoice("tide", "暗潮 · 男声"),
+        new TtsVoice("stella", "海星", "海星 · 女声"),
+        new TtsVoice("tide", "暗潮", "暗潮 · 男声"),
     ];
 
     public IReadOnlyList<TtsVoice> Voices { get; }
@@ -247,15 +240,13 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// 常驻提示。两条都来自实测结论：
-    /// 没 Key 时只能播占位音；有 Key 时**每次启动都要在 OOPZ 里重选一次音源**（B 结论）。
+    /// 状态条文字。刻意不写「· DeepSeek TTS」—— 能用的只有它，写出来是冗余信息；
+    /// 只有没配 Key（正在放占位音）时才补一句，那才是用户需要知道的异常状态。
     /// </summary>
-    private void RefreshHint()
-    {
-        HintText = _keyStore.HasKey
-            ? "别忘了在 OOPZ 的「伴奏来源 → 更多音源」里选一次 WhaleSong —— 实测每次启动都要重选"
-            : "还没配置 API Key：点右上角齿轮填一个，否则只能播本地占位音";
-    }
+    private string BuildStatusText()
+        => _tts.IncursCost
+            ? $"音频会话已开 · {_audio.DeviceName}"
+            : $"音频会话已开 · {_audio.DeviceName} · 未配置 API Key（占位音）";
 
     /// <summary>设置保存后立即生效：价格口径、默认音色、以及合成器（Key 改完不用重启）。</summary>
     private void ApplySettings()
@@ -267,13 +258,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         Persist();
 
         RefreshBilling();
-        RefreshSessionSummary();
 
-        // 合成器名字可能变了（没 Key ↔ 有 Key），状态条与提醒都要跟着更新
-        RefreshHint();
-        StatusText = _audio.IsSessionAlive
-            ? $"音频会话已开 · {_audio.DeviceName} · {_tts.DisplayName}"
-            : StatusText;
+        // 合成器状态可能变了（没 Key ↔ 有 Key），状态文字跟着更新
+        StatusText = _audio.IsSessionAlive ? BuildStatusText() : StatusText;
     }
 
     public async Task StartAudioAsync()
@@ -281,7 +268,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         try
         {
             await _audio.StartAsync().ConfigureAwait(true);
-            StatusText = $"音频会话已开 · {_audio.DeviceName} · {_tts.DisplayName}";
+            StatusText = BuildStatusText();
             StartupLog.Write($"音频就绪，设备=[{_audio.DeviceName}] 合成器=[{_tts.DisplayName}]");
         }
         catch (Exception ex)
@@ -293,7 +280,16 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private async Task SendAsync()
+    private Task SendAsync() => SpeakCurrentInputAsync(bypassCache: false);
+
+    /// <summary>
+    /// 重新生成：忽略缓存，把当前输入框里的文本重新合成一遍。
+    /// 效果不满意时用 —— 同一句文本正常播放会一直命中缓存，没有办法让它重来。
+    /// </summary>
+    [RelayCommand]
+    private Task RegenerateAsync() => SpeakCurrentInputAsync(bypassCache: true);
+
+    private async Task SpeakCurrentInputAsync(bool bypassCache)
     {
         var text = Input.Trim();
         if (text.Length == 0) return;
@@ -314,7 +310,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        await SpeakAndRecordAsync(text, SelectedVoice.Id, SelectedVoice.DisplayName, billingChars);
+        await SpeakAndRecordAsync(text, SelectedVoice.Id, SelectedVoice.DisplayName, billingChars, bypassCache);
     }
 
     [RelayCommand]
@@ -351,6 +347,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             _audio.StopAndClear();
             _audio.Enqueue(cached);
             IsSpeaking = true;
+            BillingText = "本次 ¥0.0000";
             return;
         }
 
@@ -385,8 +382,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     /// <summary>切换某条记录的置顶状态。</summary>
     private void TogglePin(HistoryRecord record)
-    {
-        var key = ListOrdering.PairKey(record.Text, record.VoiceId);
+    {        var key = ListOrdering.PairKey(record.Text, record.VoiceId);
         var existing = _state.Pins.FirstOrDefault(p => ListOrdering.PairKey(p.Text, p.VoiceId) == key);
 
         if (existing is not null)
@@ -409,6 +405,26 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         RebuildRows();
     }
 
+    /// <summary>
+    /// 删除一条历史记录（同时移除它的置顶），需二次确认。
+    /// 缓存文件不动 —— 音频由 LRU 管，删列表不等于要重新花钱。
+    /// </summary>
+    internal async Task DeleteHistoryAsync(HistoryRecord record)
+    {
+        var confirmed = await _confirm.ConfirmAsync(
+            "删除这条记录？",
+            $"“{DisplayText(record.Text)}”\n\n删除后不可恢复。");
+        if (!confirmed) return;
+
+        var key = ListOrdering.PairKey(record.Text, record.VoiceId);
+        _history.RemoveAll(h => ListOrdering.PairKey(h.Text, h.VoiceId) == key);
+        _state.Pins.RemoveAll(p => ListOrdering.PairKey(p.Text, p.VoiceId) == key);
+
+        Persist();
+        RebuildRows();
+        RefreshCacheSummary();
+    }
+
     /// <summary>把当前窗口宽度写回状态。拖拽结束时调用，避免拖动过程中频繁落盘。</summary>
     public void PersistWindowWidth()
     {
@@ -416,7 +432,12 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         Persist();
     }
 
-    private async Task SpeakAndRecordAsync(string text, string voiceId, string voiceDisplayName, int billingChars)
+    private async Task SpeakAndRecordAsync(
+        string text,
+        string voiceId,
+        string voiceDisplayName,
+        int billingChars,
+        bool bypassCache = false)
     {
         // 「在飞只能有一个」：先取消上一条
         _inFlight?.Cancel();
@@ -430,12 +451,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         try
         {
             var outcome = await _pipeline
-                .SpeakAsync(text, voiceId, billingChars, cts.Token)
+                .SpeakAsync(text, voiceId, billingChars, cts.Token, bypassCache)
                 .ConfigureAwait(true);
 
-            _sessionBillingChars += billingChars;
-            if (outcome.CacheHit) _sessionCostSaved += EstimateCost(billingChars);
-            else _sessionCost += outcome.CostYuan;
+            // 发完显示这一次实际花了多少（缓存命中就是 0）
+            BillingText = $"本次 ¥{outcome.CostYuan:F4}";
 
             AppendHistory(new HistoryRecord
             {
@@ -458,10 +478,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             if (_disposed) return;
 
             // 被新的请求顶掉了。请求大概率已经发出、服务端可能已计费，
-            // 所以按估算计入累计 —— 对费用估算工具来说，少报支出比高估更糟。
+            // 所以按估算计入费用显示 —— 对费用估算工具来说，少报支出比高估更糟。
             var cost = EstimateCost(billingChars);
-            _sessionBillingChars += billingChars;
-            _sessionCost += cost;
+            BillingText = $"本次 ¥{cost:F4}";
 
             AppendHistory(new HistoryRecord
             {
@@ -504,7 +523,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         _state.History = _history;
         Persist();
         RebuildRows();
-        RefreshSessionSummary();
         RefreshCacheSummary();
     }
 
@@ -527,7 +545,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
                 pin,
                 new AsyncRelayCommand(() => ReplayAsync(history)),
                 new RelayCommand(() => TogglePin(history)),
-                new RelayCommand(() => FillFromHistory(history)));
+                new RelayCommand(() => FillFromHistory(history)),
+                new AsyncRelayCommand(() => DeleteHistoryAsync(history)));
 
             Rows.Add(row);
         }
@@ -542,14 +561,15 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private decimal EstimateCost(int billingChars)
         => BillingEstimator.EstimateYuan(billingChars, YuanPerTenThousandChars);
 
+    /// <summary>
+    /// 输入变化时显示**预估**费用（发之前显示预估，发完显示实际）。
+    /// 就一块字段，统一放在右下角 —— 字数、会话累计都不再单独显示。
+    /// </summary>
     private void RefreshBilling()
     {
         var chars = BillingEstimator.CountBillingChars(Input);
-        BillingText = $"{chars:N0} 字 · ≈¥{EstimateCost(chars):F4}";
+        BillingText = $"本次 ≈¥{EstimateCost(chars):F4}";
     }
-
-    private void RefreshSessionSummary()
-        => SessionSummary = $"本次 ¥{_sessionCost:F4} · {_sessionBillingChars:N0} 字 · 省 ¥{_sessionCostSaved:F4}";
 
     private void RefreshCacheSummary()
     {

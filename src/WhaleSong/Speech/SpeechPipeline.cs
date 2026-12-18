@@ -30,12 +30,17 @@ public sealed class SpeechPipeline(
     /// <param name="voiceId">音色 ID，参与缓存键。</param>
     /// <param name="billingChars">该文本的计费字符数，用于算费用与写索引。</param>
     /// <param name="cancellationToken">取消即放弃，不入缓存、不计费。</param>
+    /// <param name="bypassCache">
+    /// 为 true 时**忽略缓存、重新合成一次**（「重新生成」按钮用）。
+    /// 合成结果会覆盖同键的旧缓存，这样下次正常播放拿到的就是新音频。
+    /// </param>
     /// <exception cref="OperationCanceledException">被取消。</exception>
     public async Task<SpeechOutcome> SpeakAsync(
         string text,
         string voiceId,
         int billingChars,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool bypassCache = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
 
@@ -43,14 +48,14 @@ public sealed class SpeechPipeline(
         var key = CacheKey.Compute(text, voiceId, ttsClient.CacheIdentity);
 
         // 命中：直接播，一分钱不花，同时把这条的最近访问时间刷新（LRU 依据）
-        if (cache.TryGet(key, out var cached) && cached.Length > 0)
+        if (!bypassCache && cache.TryGet(key, out var cached) && cached.Length > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
             audioOutput.Enqueue(cached);
             return new SpeechOutcome(CacheHit: true, CostYuan: 0m, AudioBytes: cached.Length);
         }
 
-        // 未命中：真花钱
+        // 未命中（或要求重新生成）：真花钱
         var pcm = await ttsClient
             .SynthesizePcmAsync(text, voiceId, cancellationToken)
             .ConfigureAwait(false);
