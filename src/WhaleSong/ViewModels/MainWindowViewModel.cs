@@ -368,6 +368,18 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         await SpeakAndRecordAsync(record.Text, record.VoiceId, record.VoiceDisplayName, record.BillingChars);
     }
 
+    /// <summary>
+    /// 把历史里的一句话填回输入框，并把音色切回当时那个。
+    /// 只填不发 —— 让用户改完再按 Enter，避免误触直接花钱。
+    /// </summary>
+    internal void FillFromHistory(HistoryRecord record)
+    {
+        Input = record.Text;
+
+        var voice = Voices.FirstOrDefault(v => v.Id == record.VoiceId);
+        if (voice is not null) SelectedVoice = voice;
+    }
+
     /// <summary>切换某条记录的置顶状态。</summary>
     private void TogglePin(HistoryRecord record)
     {
@@ -424,7 +436,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
             AppendHistory(new HistoryRecord
             {
-                Time = DateTime.Now.ToString("HH:mm:ss"),
                 TimestampUtc = DateTimeOffset.UtcNow,
                 Text = text,
                 VoiceId = voiceId,
@@ -451,7 +462,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
             AppendHistory(new HistoryRecord
             {
-                Time = DateTime.Now.ToString("HH:mm:ss"),
                 TimestampUtc = DateTimeOffset.UtcNow,
                 Text = text,
                 VoiceId = voiceId,
@@ -475,8 +485,13 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private void AppendHistory(HistoryRecord record)
+    internal void AppendHistory(HistoryRecord record)
     {
+        // 同一 (文本, 音色) 只留最新一条：历史是「说过的话」清单，不是调用流水账。
+        // 旧记录直接替换掉，位置排到最前，避免每次说话都多一行重复内容。
+        var key = ListOrdering.PairKey(record.Text, record.VoiceId);
+        _history.RemoveAll(h => ListOrdering.PairKey(h.Text, h.VoiceId) == key);
+
         _history.Insert(0, record);
         if (_history.Count > StateStore.MaxHistoryRecords)
         {
@@ -508,7 +523,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
                 history,
                 pin,
                 new AsyncRelayCommand(() => ReplayAsync(history)),
-                new RelayCommand(() => TogglePin(history)));
+                new RelayCommand(() => TogglePin(history)),
+                new RelayCommand(() => FillFromHistory(history)));
 
             Rows.Add(row);
         }

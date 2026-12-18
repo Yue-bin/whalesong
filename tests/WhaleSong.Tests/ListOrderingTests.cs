@@ -20,7 +20,6 @@ public sealed class ListOrderingTests
             VoiceDisplayName = voice,
             TimestampUtc = new DateTimeOffset(2026, 12, 14, 12, minute, 0, TimeSpan.Zero),
             BillingChars = text.Length * 2,
-            Time = $"12:{minute:00}:00",
         };
 
     private static PinRecord P(string text, string voice, int minute)
@@ -123,5 +122,42 @@ public sealed class ListOrderingTests
     public void Merge_OnEmptyInputs_ReturnsEmpty()
     {
         Assert.Empty(ListOrdering.Merge([], []));
+    }
+
+    /// <summary>
+    /// 同一句话（同一音色）反复说只保留最新一条 —— 历史是「说过的话」清单，
+    /// 不是调用流水账（用户要求）。
+    /// </summary>
+    [Fact]
+    public void Merge_DeduplicatesRepeatedHistoryEntries()
+    {
+        var history = new[] { H("重复", "stella", 1), H("重复", "stella", 5) };
+
+        var merged = ListOrdering.Merge(history, []);
+
+        var row = Assert.Single(merged);
+        Assert.Equal(5, row.History.TimestampUtc.Minute); // 留最新的那条
+    }
+
+    [Fact]
+    public void Merge_KeepsSameTextWithDifferentVoiceAsSeparateRows()
+    {
+        var history = new[] { H("同一句", "stella", 1), H("同一句", "tide", 2) };
+
+        var merged = ListOrdering.Merge(history, []);
+
+        Assert.Equal(2, merged.Count);
+    }
+
+    [Fact]
+    public void DistinctByPair_KeepsMostRecentOfEachPair()
+    {
+        var history = new[] { H("甲", "stella", 1), H("甲", "stella", 9), H("乙", "stella", 2) };
+
+        var distinct = ListOrdering.DistinctByPair(history);
+
+        Assert.Equal(2, distinct.Count);
+        Assert.Equal(9, distinct[0].TimestampUtc.Minute); // 甲 的最新
+        Assert.Equal("乙", distinct[1].Text);
     }
 }

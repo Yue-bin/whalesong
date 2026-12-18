@@ -271,4 +271,38 @@ public sealed class MainWindowLayoutTests
         Assert.False(MainWindow.IsInsideInteractiveControl(logo),
             "鲸鱼图标不是交互控件，应当允许拖动窗口");
     }
+
+    /// <summary>
+    /// 有历史时的展开截图。既验证行模板能渲染，也给人眼复核：
+    /// 行里只有「置顶 / 重放 / 正文 / 缓存徽标 / 音色」，没有时间、字数、单次费用。
+    /// </summary>
+    [AvaloniaFact]
+    public void ExpandedHistory_WithRows_RendersClickableRows()
+    {
+        using var ctx = new UiTestContext();
+
+        ctx.ViewModel.AppendHistory(new WhaleSong.Persistence.HistoryRecord
+        {
+            Text = "你好",
+            VoiceId = "stella",
+            VoiceDisplayName = "海星 · 女声",
+            BillingChars = 4,
+            TimestampUtc = DateTimeOffset.UtcNow.AddMinutes(-3),
+            CacheHit = true,
+        });
+        ctx.ViewModel.AppendHistory(new WhaleSong.Persistence.HistoryRecord
+        {
+            Text = "今晚八点开黑，记得上语音",
+            VoiceId = "tide",
+            VoiceDisplayName = "暗潮 · 男声",
+            BillingChars = 24,
+            TimestampUtc = DateTimeOffset.UtcNow.AddMinutes(-1),
+        });
+
+        ctx.ViewModel.ToggleHistoryCommand.Execute(null);
+        var window = ShowWindow(ctx);
+
+        Assert.Equal(2, ctx.ViewModel.Rows.Count);
+        SaveScreenshot(window, "main-history-rows.png");
+    }
 }

@@ -88,6 +88,9 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 
+    /// <summary>点了历史行的正文：把焦点交给输入框（文字已经由 FillCommand 填进去了）。</summary>
+    private void OnHistoryRowClick(object? sender, RoutedEventArgs e) => InputBox?.Focus();
+
     /// <summary>
     /// 窗口由 View 层创建，ViewModel 只负责提供它的 ViewModel ——
     /// 这样 VM 里不出现任何 Window 类型。

@@ -25,7 +25,6 @@ public sealed class StateStoreTests : IDisposable
         BillingChars = 4,
         CostYuan = 0.0006m,
         TimestampUtc = new DateTimeOffset(2026, 12, 14, 12, minute, 0, TimeSpan.Zero),
-        Time = "12:00:00",
     };
 
     private static PinRecord P(string text, int minute = 0) => new()

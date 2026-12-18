@@ -7,9 +7,6 @@ namespace WhaleSong.Persistence;
 /// <summary>一条历史记录（持久化形态）。</summary>
 public sealed class HistoryRecord
 {
-    /// <summary>显示用的「HH:mm:ss」。</summary>
-    public string Time { get; set; } = string.Empty;
-
     public DateTimeOffset TimestampUtc { get; set; }
 
     /// <summary>原文（已按显示长度裁剪过）。</summary>

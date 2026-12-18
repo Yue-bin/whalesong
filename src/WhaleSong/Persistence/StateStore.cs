@@ -42,10 +42,9 @@ public sealed class StateStore
             var state = JsonSerializer.Deserialize(json, AppStateJsonContext.Default.AppState);
             if (state is null) return new AppState();
 
-            // 防御性整理：坏数据不该让界面挂掉
-            state.History = state.History
-                .Where(r => !string.IsNullOrWhiteSpace(r.Text))
-                .OrderByDescending(r => r.TimestampUtc)
+            // 防御性整理：坏数据不该让界面挂掉；重复内容只留最新一条（用户要求）
+            state.History = ListOrdering.DistinctByPair(
+                    state.History.Where(r => !string.IsNullOrWhiteSpace(r.Text)))
                 .Take(MaxHistoryRecords)
                 .ToList();
 
@@ -70,8 +69,7 @@ public sealed class StateStore
 
         try
         {
-            state.History = state.History
-                .OrderByDescending(r => r.TimestampUtc)
+            state.History = ListOrdering.DistinctByPair(state.History)
                 .Take(MaxHistoryRecords)
                 .ToList();
 

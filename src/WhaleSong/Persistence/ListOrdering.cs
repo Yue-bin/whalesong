@@ -39,7 +39,6 @@ public static class ListOrdering
                 // 只在置顶里存在：造一条最小记录用于展示
                 result.Add((new HistoryRecord
                 {
-                    Time = "--:--:--",
                     Text = pin.Text,
                     VoiceId = pin.VoiceId,
                     VoiceDisplayName = pin.VoiceDisplayName,
@@ -49,12 +48,33 @@ public static class ListOrdering
             }
         }
 
-        // 2) 其余历史按时间倒序
+        // 2) 其余历史按时间倒序；同一 (文本, 音色) 只显示最新一条
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var record in history.OrderByDescending(h => h.TimestampUtc))
         {
             var key = PairKey(record.Text, record.VoiceId);
             if (pinsByKey.ContainsKey(key)) continue; // 已作为置顶出现过
+            if (!seen.Add(key)) continue;              // 重复内容不重复出现
             result.Add((record, null));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// 同一 (文本, 音色) 只保留最新一条，按时间倒序返回。
+    ///
+    /// 历史是「说过的话」清单，不是调用流水账 —— 同一句反复说只留一条（用户要求）。
+    /// 存放在 StateStore.Load / Save 与展示前的合并里都走这个函数，保证各层口径一致。
+    /// </summary>
+    public static List<HistoryRecord> DistinctByPair(IEnumerable<HistoryRecord> history)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<HistoryRecord>();
+
+        foreach (var record in history.OrderByDescending(h => h.TimestampUtc))
+        {
+            if (seen.Add(PairKey(record.Text, record.VoiceId))) result.Add(record);
         }
 
         return result;
