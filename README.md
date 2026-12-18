@@ -30,6 +30,8 @@
 ## 功能
 
 - **置顶小条**：无边框、可拖动；置顶按钮控制是否始终在最上层（不影响拖动），可一键取消置顶让它沉到其它窗口下面；右边缘可拖宽，宽度跨重启保留
+- **首启引导条**：第一次启动且没配 Key 时，主窗口里直接出现一条蓝色引导条，粘贴 DeepSeek API Key 保存即可开始
+  （也可以点「跳过」先用本地占位音，之后在设置里补；填过或跳过之后不再出现）
 - **缓存**：同一句话同一音色第二次说**不花钱**；命中时右下角本次计费显示 ¥0.0000
 - **计费**：面板右下角只有一个字段 —— 发之前按当前输入显示预估（`本次 ≈¥x.xxxx`），
   发完显示本次实际（`本次 ¥x.xxxx`，缓存命中为 0）；按官方规则（汉字算 2 个字符）估算，
@@ -47,17 +49,30 @@
 
 - **Windows 10 19044（21H2）及以上，或 Windows 11**
   （低于 19044 时 OOPZ 不支持捕获程序音频，这条路走不通）
-- 运行 .NET 10 桌面运行时，**或**下载 self-contained 单文件包（无需装运行时）
-
----
+- 运行 .NET 10 运行时（Microsoft.NETCore.App 10，x64）：
+  用 NSIS 安装器安装时会自动检测，缺了可以打开官方安装向导（需要一次管理员权限），或选择跳过；
+  也可以下载 self-contained 单文件包，无需装运行时
 
 ## 使用
 
-1. 启动 WhaleSong，首次运行会自动弹出设置窗
-2. 填入 DeepSeek API Key（[平台](https://platform.deepseek.com/)获取），保存
-3. 点「试听一句」确认能出声
-4. 进 OOPZ 语音频道 → 右上角「播放伴奏」→「伴奏来源」→「更多音源」→ 选中 **WhaleSong**
-5. 回到 WhaleSong，输入一句话，按 Enter
+1. 启动 WhaleSong：首次运行会在主窗口里出现一条引导条，粘贴 DeepSeek API Key 点「保存」
+   （没有 Key 时可点「跳过」，先用本地占位音）
+2. 也可以点齿轮打开设置窗口，改 Key、计价口径、默认音色，或点「试听一句」确认能出声
+   （走真实链路：会命中缓存或产生一次很小的费用）
+3. 进 OOPZ 语音频道 → 右上角「播放伴奏」→「伴奏来源」→「更多音源」→ 选中 **WhaleSong**
+4. 回到 WhaleSong，输入一句话，按 Enter
+
+### 用安装器安装（可选）
+
+Release 页还会提供一个 `WhaleSong-vX.Y.Z-win-x64-setup.exe`（NSIS）：
+
+- 每用户安装到 `%LOCALAPPDATA%\Programs\WhaleSong`，不需要管理员权限
+- 创建开始菜单快捷方式；「桌面快捷方式」在组件页里可选；完成页可勾选「立即运行 WhaleSong」
+- 在「设置 → 应用 → 已安装的应用」里登记卸载项，卸载同样不需要管理员权限
+- 安装包是 framework-dependent 小构建（压缩后约 11 MB），安装时会检测 .NET 10 运行时
+  （Microsoft.NETCore.App 10，x64）：缺了可以在向导里选择打开微软官方安装向导安装（需一次管理员权限），
+  也可以跳过——跳过会明确提示 WhaleSong 在自行装好运行时之前无法启动
+- 卸载保留 `%LOCALAPPDATA%\WhaleSong` 里的 API Key、历史与缓存，需要彻底清除请手动删目录
 
 ### ⚠️ 每次启动都要重选一次音源
 
@@ -170,8 +185,10 @@ dotnet run --project tests/WhaleSong.Tests/WhaleSong.Tests.csproj
 | `src/WhaleSong/Persistence/` | 历史与置顶的持久化 |
 | `src/WhaleSong/Security/` | API Key 的 DPAPI 存储 |
 | `tests/WhaleSong.Tests/` | 单元测试 |
+| `installer/whalesong.nsi` | NSIS 安装脚本 |
 | `tools/TtsSmokeTest/` | 手工冒烟测试（会真实花费，不进 CI） |
 | `tools/extract-release-notes.ps1` | 从 CHANGELOG 截取 Release note |
+| `tools/build-installer.ps1` | 用 makensis 构建 NSIS 安装包（发布工作流调用） |
 | `prototype/` | 一次性原型，验证完即删（结论已归档） |
 
 ### 发版
@@ -180,13 +197,14 @@ dotnet run --project tests/WhaleSong.Tests/WhaleSong.Tests.csproj
 [约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)。
 
 发版流程：先在 `CHANGELOG.md` 顶部写好 `## [x.y.z]` 小节，再打 `vx.y.z` 的 tag。
-CI 会自动跑测试、编译两种包、并**从 CHANGELOG 截取该版本的 Release note**——
+CI 会自动跑测试、编译两种 zip 包与 NSIS 安装器、并**从 CHANGELOG 截取该版本的 Release note**——
 不再手写第二份。
 
 GitHub Actions 工作流：
 
 - `ci.yml`：每次 push / PR 在 `windows-latest` 上还原、Release 编译、跑全部测试
-- `release.yml`：推 `v*` tag（或手动触发）后跑测试、发布两种包、创建 GitHub Release
+- `release.yml`：推 `v*` tag（或手动触发）后跑测试、发布两种 zip 与 NSIS 安装器、创建 GitHub Release
+  （安装 NSIS 用 `choco install nsis -y`；windows-2025 镜像不保证预装 NSIS）
 
 ---
 
