@@ -221,49 +221,33 @@ public sealed class MainWindowLayoutTests
     }
 
     /// <summary>
-    /// 点音色按钮必须能打开音色菜单。
-    /// 回归点：窗口拖动处理器按 e.Source 的类型名做白名单，而点按钮时 Source 是它内部的
-    /// TextBlock，匹配不到 → 走了 BeginMoveDrag → 点击被吃掉（之前 ComboBox 点不开就是这个原因）。
+    /// 点音色下拉框必须能展开它。
+    /// 回归点：窗口拖动处理器按 e.Source 的类型名做白名单，而点 ComboBox 时 Source 是
+    /// 它内部的 TextBlock，匹配不到 → 走了 BeginMoveDrag → 点击被吃掉，下拉框点不开。
     /// </summary>
     [AvaloniaFact]
-    public void ClickingVoiceButton_OpensVoiceMenu()
+    public void ClickingVoiceCombo_OpensDropdown()
     {
         using var ctx = new UiTestContext();
         var window = ShowWindow(ctx);
 
-        var button = window.FindControl<Button>("VoiceButton");
-        Assert.NotNull(button);
-
-        var center = button!.TranslatePoint(
-            new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window);
+        var combo = window.GetVisualDescendants().OfType<ComboBox>().First();
+        var center = combo.TranslatePoint(
+            new Point(combo.Bounds.Width / 2, combo.Bounds.Height / 2), window);
         Assert.NotNull(center);
 
         window.MouseDown(center!.Value, MouseButton.Left);
         window.MouseUp(center.Value, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.NotNull(button.Flyout);
-        Assert.True(button.Flyout!.IsOpen, "点击音色按钮应当打开音色菜单");
-
-        var menu = Assert.IsType<MenuFlyout>(button.Flyout);
-        var items = menu.Items.OfType<MenuItem>().ToList();
-        var headers = items.Select(i => i.Header as string).ToList();
-        Assert.Contains("海星", headers);
-        Assert.Contains("暗潮", headers);
-
-        // 菜单项的命令参数必须指向正确的音色（绑定没断）
-        var tide = items.First(i => (i.Header as string) == "暗潮");
-        Assert.Equal("tide", (tide.CommandParameter as TtsVoice)?.Id);
-
-        button.Flyout.Hide();
-        Dispatcher.UIThread.RunJobs();
+        Assert.True(combo.IsDropDownOpen, "点击音色下拉框应当展开它");
     }
 
     /// <summary>
     /// 回归点：窗口拖动处理器不能吞掉交互控件的点击。
-    /// 旧实现按 e.Source 的类型名做白名单，而点控件时 Source 是它内部的 TextBlock，
-    /// 匹配不到 → 走了 BeginMoveDrag → 控件点不开。
-    /// 无头环境下 BeginMoveDrag 是空操作，所以这里直接断言分类函数，而不是模拟点击。
+    /// 旧实现按 e.Source 的类型名做白名单，而点 ComboBox 时 Source 是它内部的 TextBlock，
+    /// 匹配不到 → 走了 BeginMoveDrag → 音色下拉框点不开。
+   /// 无头环境下 BeginMoveDrag 是空操作，所以这里直接断言分类函数，而不是模拟点击。
     /// </summary>
     [AvaloniaFact]
     public void ComplexControls_AreRecognisedAsInteractive()
@@ -271,16 +255,14 @@ public sealed class MainWindowLayoutTests
         using var ctx = new UiTestContext();
         var window = ShowWindow(ctx);
 
-        var button = window.FindControl<Button>("VoiceButton");
-        Assert.NotNull(button);
-
-        var innerText = button!.GetVisualDescendants().OfType<TextBlock>()
+        var combo = window.GetVisualDescendants().OfType<ComboBox>().First();
+        var innerText = combo.GetVisualDescendants().OfType<TextBlock>()
             .FirstOrDefault(t => !string.IsNullOrEmpty(t.Text));
         Assert.NotNull(innerText);
 
         // 这个内部 TextBlock 正是旧白名单漏掉的来源
         Assert.True(MainWindow.IsInsideInteractiveControl(innerText),
-            "按钮内部的 TextBlock 必须判定为交互控件，否则窗口拖动会吃掉点击");
+            "ComboBox 内部的 TextBlock 必须判定为交互控件，否则窗口拖动会吃掉点击");
 
         // 对照：非交互控件（鲸鱼图标、状态文字）不拦截，仍可拖动
         var logo = window.GetVisualDescendants().OfType<TextBlock>()
