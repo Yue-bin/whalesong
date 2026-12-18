@@ -30,7 +30,7 @@
 ## 功能
 
 - **置顶小条**：无边框、可拖动；置顶按钮控制是否始终在最上层（不影响拖动），可一键取消置顶让它沉到其它窗口下面；右边缘可拖宽，宽度跨重启保留
-- **缓存**：同一句话同一音色第二次说**不花钱**，命中时历史里标绿「缓存」
+- **缓存**：同一句话同一音色第二次说**不花钱**；命中时右下角本次计费显示 ¥0.0000
 - **计费**：面板右下角只有一个字段 —— 发之前按当前输入显示预估（`本次 ≈¥x.xxxx`），
   发完显示本次实际（`本次 ¥x.xxxx`，缓存命中为 0）；按官方规则（汉字算 2 个字符）估算，
   默认折扣价、可在设置里切刊例价
@@ -138,8 +138,8 @@ API Key 的写入额外有多级降级（临时文件失败就直接写目标文
 ## 从源码构建
 
 ```powershell
-git clone <repo>
-cd whale-song
+git clone https://github.com/Yue-bin/whalesong.git
+cd whalesong
 dotnet build WhaleSong.sln -c Release
 ```
 
@@ -182,6 +182,11 @@ dotnet run --project tests/WhaleSong.Tests/WhaleSong.Tests.csproj
 发版流程：先在 `CHANGELOG.md` 顶部写好 `## [x.y.z]` 小节，再打 `vx.y.z` 的 tag。
 CI 会自动跑测试、编译两种包、并**从 CHANGELOG 截取该版本的 Release note**——
 不再手写第二份。
+
+GitHub Actions 工作流：
+
+- `ci.yml`：每次 push / PR 在 `windows-latest` 上还原、Release 编译、跑全部测试
+- `release.yml`：推 `v*` tag（或手动触发）后跑测试、发布两种包、创建 GitHub Release
 
 ---
 
