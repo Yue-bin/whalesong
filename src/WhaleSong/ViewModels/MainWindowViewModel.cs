@@ -120,18 +120,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void ToggleWindowPin() => IsWindowPinned = !IsWindowPinned;
 
-    /// <summary>
-    /// 点击穿透。开启后本窗口不再接收鼠标事件，可以直接操作它后面的窗口。
-    ///
-    /// ⚠️ 这是**单向门**：开启之后就无法在本窗口内关掉它，只能从托盘菜单切回来。
-    /// 所以托盘是这个功能的前提，不能单独提供。
-    /// </summary>
-    [ObservableProperty]
-    public partial bool IsClickThrough { get; set; }
-
-    [RelayCommand]
-    private void ToggleClickThrough() => IsClickThrough = !IsClickThrough;
-
     public MainWindowViewModel(
         IAudioOutput audio,
         ITtsClient tts,

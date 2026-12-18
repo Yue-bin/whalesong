@@ -13,7 +13,7 @@ namespace WhaleSong.Tests.Ui;
 /// 测试专用的 Application：只装主题，不建窗口、不开音频设备。
 ///
 /// 为什么不用产品里的 <see cref="WhaleSong.App"/>：它的
-/// OnFrameworkInitializationCompleted 会创建真实的 WASAPI 输出、状态存储与托盘，
+/// OnFrameworkInitializationCompleted 会创建真实的 WASAPI 输出与状态存储，
 /// 在无头环境里既没必要也不可靠。测试要的是「同一套 XAML + 同一套主题」。
 /// </summary>
 public sealed class TestApp : Application

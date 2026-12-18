@@ -1,5 +1,4 @@
 using System;
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -88,7 +87,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// 无边框窗口没有系统标题栏，关闭按钮只能自己画一个。
-    /// 关掉主窗即退出整个应用（托盘图标随之消失）。
+    /// 关掉主窗即退出整个应用。
     /// </summary>
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 
@@ -190,39 +189,10 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>把 ViewModel 的状态接到窗口行为上（点击穿透需要 Win32 调用）。</summary>
+    /// <summary>记住当前的 ViewModel（首次运行引导与设置窗都要用它）。</summary>
     private void AttachViewModel()
     {
-        var incoming = DataContext as MainWindowViewModel;
-        if (ReferenceEquals(incoming, _viewModel)) return;
-
-        if (_viewModel is not null) _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
-
-        _viewModel = incoming;
-
-        if (_viewModel is not null) _viewModel.PropertyChanged += OnViewModelPropertyChanged;
-
-        ApplyClickThrough();
-    }
-
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(MainWindowViewModel.IsClickThrough)) ApplyClickThrough();
-    }
-
-    private void ApplyClickThrough()
-    {
-        var enabled = _viewModel?.IsClickThrough ?? false;
-
-        // 双保险：IsHitTestVisible 管 Avalonia 自己的命中测试，
-        // 扩展样式管窗口消息是否转发给下层窗口。只设一个会出现
-        // 「能点但没反应」或「看起来透明却仍然吃掉鼠标」的半吊子状态。
-        IsHitTestVisible = !enabled;
-
-        if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } handle)
-        {
-            WindowInteraction.SetClickThrough(handle.Handle, enabled);
-        }
+        if (DataContext is MainWindowViewModel incoming) _viewModel = incoming;
     }
 
     // ---------------- 右边缘拉伸 ----------------

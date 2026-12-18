@@ -161,23 +161,6 @@ public sealed class MainWindowLayoutTests
         SaveScreenshot(window, "main-expanded.png");
     }
 
-    /// <summary>点击穿透是「单向门」：开启后本窗口不再接收鼠标事件，必须能通过状态复原。</summary>
-    [AvaloniaFact]
-    public void ClickThrough_TogglesWindowHitTest()
-    {
-        using var ctx = new UiTestContext();
-        var window = ShowWindow(ctx);
-
-        ctx.ViewModel.IsClickThrough = true;
-        Dispatcher.UIThread.RunJobs();
-        Assert.False(window.IsHitTestVisible);
-        SaveScreenshot(window, "main-clickthrough.png");
-
-        ctx.ViewModel.IsClickThrough = false;
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(window.IsHitTestVisible);
-    }
-
     /// <summary>
     /// 窗口可拉伸到最小宽度，且最小宽度下右侧操作组依然不能溢出。
     /// 这是「缩小窗口会不会把按钮挤出去」的回归点。

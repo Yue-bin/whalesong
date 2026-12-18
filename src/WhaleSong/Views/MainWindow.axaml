@@ -126,7 +126,7 @@
                   PointerPressed="OnBarPointerPressed">
 
                 <!--
-                  正式 logo：青蓝渐变线稿鲸鱼（Assets/logo.png，透明底；ICO 版用于窗口/托盘/exe）。
+                  正式 logo：青蓝渐变线稿鲸鱼（Assets/logo.png，透明底；ICO 版用于窗口与 exe）。
                   替代此前的 🐋 emoji（那是临时占位）。
                   显式给高度、宽度由 Stretch=Uniform 按比例算出（原图 697×341）。
                 -->
