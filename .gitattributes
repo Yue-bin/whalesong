@@ -10,6 +10,9 @@
 *.cmd text eol=crlf
 *.bat text eol=crlf
 
+# Visual Studio 解决方案用 CRLF（VS 默认按 CRLF 读写，统一成 LF 会每次打开都产生 diff）
+*.sln text eol=crlf
+
 # PowerShell 脚本用 CRLF（兼容 Windows PowerShell 5.1 的部分场景）
 *.ps1 text eol=crlf
 
