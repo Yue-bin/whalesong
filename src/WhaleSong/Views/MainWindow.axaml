@@ -11,7 +11,7 @@
         Title="WhaleSong"
         Opened="OnWindowOpened"
         Width="{Binding WindowWidth}"
-        Height="{Binding WindowHeight}"
+        SizeToContent="Height"
         Topmost="{Binding IsWindowPinned}"
         CanResize="False"
         WindowDecorations="None"

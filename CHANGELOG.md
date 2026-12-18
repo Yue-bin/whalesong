@@ -56,6 +56,9 @@
 
 ### Changed
 
+- **窗口高度改为由内容决定**：原先用写死的 `CollapsedHeight=88` / `ExpandedHeight=448`
+  绑定 `Window.Height`，面板精简后底部会多出一截空白；改为 `SizeToContent="Height"`，
+  删除 `WindowHeight` 属性与两个常量。展开历史时高度随条目数增长（列表区仍限高 300）
 - **面板精简**（用户要求）：
   - 去掉蓝字提示行（「别忘了在 OOPZ 里选 WhaleSong」之类）——那是文档该说的话，不占常驻面板；
     蓝色改由输入框淡蓝底与右下角计费文字承担，观感不至于失去点缀

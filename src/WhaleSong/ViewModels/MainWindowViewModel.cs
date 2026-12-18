@@ -33,9 +33,6 @@ namespace WhaleSong.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
-    private const double CollapsedHeight = 88;
-    private const double ExpandedHeight = 448;
-
     /// <summary>窗口宽度可拉伸的范围与默认值。下限取 640：再窄输入框就只剩几十像素，没法用。</summary>
     public const double MinWindowWidth = 640;
     public const double MaxWindowWidth = 1600;
@@ -74,9 +71,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     public partial bool IsHistoryOpen { get; set; }
-
-    [ObservableProperty]
-    public partial double WindowHeight { get; set; } = CollapsedHeight;
 
     /// <summary>窗口宽度。由右边缘的拉伸握把拖动改变，并跨重启保留。</summary>
     [ObservableProperty]
@@ -324,7 +318,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private void ToggleHistory()
     {
         IsHistoryOpen = !IsHistoryOpen;
-        WindowHeight = IsHistoryOpen ? ExpandedHeight : CollapsedHeight;
         RefreshCacheSummary();
     }
 
