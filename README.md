@@ -76,7 +76,7 @@ Release 页还会提供一个 `WhaleSong-vX.Y.Z-win-x64-setup.exe`（NSIS）：
 - 安装向导包含 MIT 许可页；`LICENSE.txt` 随两个 zip 与安装目录一起分发
 - 安装包是 framework-dependent 小构建（压缩后约 11 MB），安装时会以官方安装器维护的注册表登记为准、
   再以默认安装路径兜底检测 .NET 10 运行时（Microsoft.NETCore.App 10，x64）：
-  缺了可以在向导里选择打开微软官方安装向导安装（需一次管理员权限），
+  缺了可以在向导里选择打开微软官方安装向导安装（在微软向导里点安装时需管理员权限），
   也可以跳过——跳过会明确提示 WhaleSong 在自行装好运行时之前无法启动
 - **未签名**：安装包与程序都没有代码签名，首次运行时 SmartScreen 会提示「未知发布者」，这是预期行为；
   以后项目有知名度了再考虑申请 SignPath Foundation 的免费开源签名

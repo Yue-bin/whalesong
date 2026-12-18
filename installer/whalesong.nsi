@@ -8,7 +8,7 @@
 ;   - 安装包是基于 framework-dependent 的小构建（压缩后约十几 MB），但会检测
 ;     .NET 10 运行时（Microsoft.NETCore.App x64，注意不是 WindowsDesktop 运行时）：
 ;       · 已有 → 直接装
-;       · 缺了 → 弹一页让用户选：打开微软官方安装向导安装（需要一次 UAC），
+;       · 缺了 → 弹一页让用户选：打开微软官方安装向导安装（在向导里点安装时由它自己请求管理员权限），
 ;                或者跳过（会明确提示「不装的话 WhaleSong 无法启动」）
 ;   - 检测以官方安装器维护的注册表登记为准，再以默认安装路径兜底：
 ;       32 位安装器默认视图下，HKLM\SOFTWARE\dotnet\Setup\InstalledVersions\x64\
@@ -69,7 +69,7 @@ BrandingText "${APP_NAME} ${VERSION}"
 Icon "${ICON}"
 UninstallIcon "${ICON}"
 
-; 每用户安装：不请求管理员；只有「安装 .NET 运行时」那一步的官方安装器自己会请求提权
+; 每用户安装：不请求管理员；只有「安装 .NET 运行时」那一步在真正安装时由官方安装器自己请求提权
 RequestExecutionLevel User
 ; 留空，让 /D= 和 InstallDirRegKey 生效；默认值在 .onInit 里给
 InstallDir ""
@@ -189,9 +189,9 @@ Function RuntimePageShow
 
   ${NSD_CreateLabel} 0 0 100% 20u "未检测到 .NET 10 运行时。"
   Pop $0
-  ${NSD_CreateLabel} 0 12u 100% 30u "这个安装包是「小构建」：程序本身不含 .NET 运行时（这样安装包小很多），需要 Microsoft .NET Runtime 10（x64，约 50 MB）才能运行。"
+  ${NSD_CreateLabel} 0 12u 100% 30u "这个安装包是「小构建」：程序本身不含 .NET 运行时（这样安装包小很多），需要 Microsoft .NET Runtime 10（x64，约 30 MB）才能运行。"
   Pop $0
-  ${NSD_CreateCheckbox} 0 46u 100% 12u "现在打开微软官方安装向导安装 .NET 10 运行时（需要管理员权限）"
+  ${NSD_CreateCheckbox} 0 46u 100% 12u "现在打开微软官方安装向导安装 .NET 10 运行时（安装时需管理员权限）"
   Pop $RuntimeCheckbox
   ${NSD_Check} $RuntimeCheckbox
   ${NSD_CreateLabel} 14u 62u 100% 40u "取消勾选 = 跳过：WhaleSong 仍然会安装，但在你自行安装 .NET 10 运行时之前无法启动。$\r$\n下载地址：${DOTNET_DOWNLOAD_URL}"
@@ -212,7 +212,7 @@ FunctionEnd
 Function InstallDotNetRuntime
   StrCpy $2 "$PLUGINSDIR\dotnet-runtime-10-win-x64.exe"
 
-  DetailPrint "正在下载 .NET 10 运行时安装器（约 50 MB）…"
+  DetailPrint "正在下载 .NET 10 运行时安装器（约 30 MB）…"
   ; Windows 10 1803+ 自带 curl.exe；比 PowerShell 的 Invoke-WebRequest 快得多。
   nsExec::ExecToStack '"$SYSDIR\curl.exe" -L --fail --silent --show-error --retry 3 --connect-timeout 20 -o "$2" "${DOTNET_RUNTIME_URL}"'
   Pop $0
@@ -228,8 +228,8 @@ Function InstallDotNetRuntime
     Return
   ${EndIf}
 
-  DetailPrint "打开 .NET 10 运行时安装向导（会弹一次管理员权限确认）…"
-  ; 用 ShellExecute 起官方安装器（它会自己请求 UAC），等向导结束再继续。
+  DetailPrint "打开 .NET 10 运行时安装向导（在向导里点安装时会请求管理员权限）…"
+  ; 用 ShellExecute 起官方安装器（打开向导本身不需要提权，点安装时它自己会请求 UAC），等向导结束再继续。
   ExecShellWait "open" "$2" "" SW_SHOWNORMAL
   IfErrors launch_failed
 
