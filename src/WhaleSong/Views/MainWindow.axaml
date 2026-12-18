@@ -110,7 +110,7 @@
             <!--
               用 Grid 显式分列，而不是 DockPanel。
               实测教训：DockPanel 在这里会让「右对齐的那一组」在空间不足时溢出到窗口外
-              （截图里只看得见一个播放按钮，停止/历史/固定/设置全被推出画面）。
+              （截图里只看得见一个播放按钮，停止/历史/置顶/设置全被推出画面）。
               Auto,*,Auto 的语义是确定的：中间列吃剩余宽度，两侧按需索取、绝不越界。
             -->
             <Grid Grid.Row="0"
@@ -195,7 +195,7 @@
 
                     <Button Classes="icon"
                             Command="{Binding ToggleWindowPinCommand}"
-                            ToolTip.Tip="固定窗口在最前 / 取消固定">
+                            ToolTip.Tip="置顶 / 取消置顶（是否始终在最上层；不影响拖动）">
                         <Panel>
                             <ic:FluentIcon Icon="Pin"
                                            IconVariant="Filled"

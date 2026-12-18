@@ -305,4 +305,22 @@ public sealed class MainWindowLayoutTests
         Assert.Equal(2, ctx.ViewModel.Rows.Count);
         SaveScreenshot(window, "main-history-rows.png");
     }
+
+    /// <summary>「固定」按钮对应的是窗口置顶（Topmost），不是锁定位置。</summary>
+    [AvaloniaFact]
+    public void ToggleWindowPin_UpdatesTopmost()
+    {
+        using var ctx = new UiTestContext();
+        var window = ShowWindow(ctx);
+
+        Assert.True(window.Topmost, "默认应当是置顶的");
+
+        ctx.ViewModel.ToggleWindowPinCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(window.Topmost);
+
+        ctx.ViewModel.ToggleWindowPinCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.Topmost);
+    }
 }

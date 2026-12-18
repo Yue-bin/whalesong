@@ -115,8 +115,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     public bool ShouldOpenSettingsOnStartup { get; private set; }
 
     /// <summary>
-    /// 窗口是否固定在其它窗口之上。默认固定：它是开黑时用的悬浮条，被盖住就没意义了。
-    /// 想看被它挡住的画面时可以临时取消固定。
+    /// 窗口是否**置顶**（始终在最上层）。默认置顶：它是开黑时用的悬浮条，被盖住就没意义了。
+    /// 想看被它挡住的画面时可以临时取消置顶。
+    ///
+    /// 注意：这是「置顶」不是「锁定位置」—— 置顶与否都不影响拖动窗口。
+    /// （之前按钮文案写「固定」，容易被理解成不能拖，已统一改成「置顶」。）
     /// </summary>
     [ObservableProperty]
     public partial bool IsWindowPinned { get; set; } = true;
