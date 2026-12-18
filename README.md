@@ -1,4 +1,8 @@
-# WhaleSong 鲸歌
+<p align="center">
+  <img src="src/WhaleSong/Assets/logo.png" alt="WhaleSong 鲸歌 logo" width="260">
+</p>
+
+<h1 align="center">WhaleSong 鲸歌</h1>
 
 用打字代替开麦。输入一句话，让它替你说出来——频道里的人听到的是你的声音，而你的麦克风始终是关着的。
 
@@ -91,8 +95,8 @@ Release 页还会提供一个 `WhaleSong-vX.Y.Z-win-x64-setup.exe`（NSIS）：
 ### 图标与 logo
 
 - `docs/logo-source.svg`：矢量源文件（786×786，单 path + 线性渐变，透明底）
-- `Assets/logo.png`：界面内小条左边的小鲸鱼（130×64，由 SVG 渲染后裁切+alpha 增益）
-- `Assets/logo.ico`：16–256 多尺寸图标，用于窗口图标和 exe 图标
+- `src/WhaleSong/Assets/logo.png`：界面内小条左边的小鲸鱼，也是 README 顶部这张（130×64，由 SVG 渲染后裁切+alpha 增益）
+- `src/WhaleSong/Assets/logo.ico`：16–256 多尺寸图标，用于窗口图标、exe 图标与安装器图标
   （同一张源图生成：裁切透明边距后按尺寸做 alpha 增益，小尺寸下线稿不至于细到看不见）
 
 ---
