@@ -192,8 +192,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// <summary>官方只有两个音色，没有自定义音色、没有语速参数。</summary>
     public static IReadOnlyList<TtsVoice> AvailableVoices { get; } =
     [
-        new TtsVoice("stella", "海星", "海星 · 女声"),
-        new TtsVoice("tide", "暗潮", "暗潮 · 男声"),
+        new TtsVoice("stella", "海星"),
+        new TtsVoice("tide", "暗潮"),
     ];
 
     public IReadOnlyList<TtsVoice> Voices { get; }
@@ -224,7 +224,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         await SpeakAndRecordAsync(
             sample,
             SelectedVoice.Id,
-            SelectedVoice.DisplayName,
+            SelectedVoice.Name,
             BillingEstimator.CountBillingChars(sample))
             .ConfigureAwait(true);
 
@@ -310,7 +310,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        await SpeakAndRecordAsync(text, SelectedVoice.Id, SelectedVoice.DisplayName, billingChars, bypassCache);
+        await SpeakAndRecordAsync(text, SelectedVoice.Id, SelectedVoice.Name, billingChars, bypassCache);
     }
 
     [RelayCommand]

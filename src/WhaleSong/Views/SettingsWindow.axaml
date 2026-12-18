@@ -66,12 +66,12 @@
                 <ComboBox ItemsSource="{Binding Voices}"
                           SelectedItem="{Binding SelectedVoice}"
                           Height="32"
-                          Width="220"
+                          Width="120"
                           HorizontalAlignment="Left"
                           VerticalContentAlignment="Center">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:TtsVoice">
-                            <TextBlock Text="{Binding DisplayName}" />
+                            <TextBlock Text="{Binding Name}" />
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WhaleSong.Persistence;
@@ -69,9 +70,16 @@ public sealed partial class HistoryRow : ObservableObject
         ? Record.Text
         : Record.Text[..MaxDisplayLength] + "…";
 
-    public string VoiceDisplayName => Record.VoiceDisplayName;
-
-    public bool CacheHit => Record.CacheHit;
-
-    public bool Cancelled => Record.Cancelled;
+    /// <summary>
+    /// 音色名。优先按 VoiceId 映射到当前的两字名 —— 老记录里存的是
+    /// 「海星 · 女声」这种带性别的写法，展示时也要收敛成两字名。
+    /// </summary>
+    public string VoiceDisplayName
+    {
+        get
+        {
+            var known = MainWindowViewModel.AvailableVoices.FirstOrDefault(v => v.Id == Record.VoiceId);
+            return known?.Name ?? Record.VoiceDisplayName;
+        }
+    }
 }

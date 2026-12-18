@@ -90,12 +90,12 @@
             <Setter Property="Background" Value="#246EA8FE" />
         </Style>
 
-        <!-- 音色选择器：压到和输入框同高；收起态只显示两个字 -->
+        <!-- 音色选择器：压到和输入框同高；只显示两字名，宽度按其收窄 -->
         <Style Selector="ComboBox.compact">
             <Setter Property="Height" Value="32" />
             <Setter Property="MinHeight" Value="32" />
-            <Setter Property="Width" Value="84" />
-            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Width" Value="72" />
+            <Setter Property="Padding" Value="8,0" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -151,19 +151,10 @@
                               ItemsSource="{Binding Voices}"
                               SelectedItem="{Binding SelectedVoice}"
                               VerticalContentAlignment="Center">
-                        <!--
-                          收起态只显示两字名（宽度按它定）；
-                          下拉列表里显示带性别的全名。
-                          两个模板分开写在 Avalonia 里是标准做法（SelectionBoxItemTemplate）。
-                        -->
-                        <ComboBox.SelectionBoxItemTemplate>
-                            <DataTemplate x:DataType="vm:TtsVoice">
-                                <TextBlock Text="{Binding Name}" />
-                            </DataTemplate>
-                        </ComboBox.SelectionBoxItemTemplate>
+                        <!-- 只有两字名（海星 / 暗潮）：不再带「· 女声」，否则下拉文字会把控件撑宽 -->
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:TtsVoice">
-                                <TextBlock Text="{Binding DisplayName}" />
+                                <TextBlock Text="{Binding Name}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
@@ -374,16 +365,10 @@
                                                     Orientation="Horizontal"
                                                     Spacing="12"
                                                     VerticalAlignment="Center">
-                                            <TextBlock Text="缓存"
-                                                       IsVisible="{Binding CacheHit}"
-                                                       FontSize="10"
-                                                       Foreground="#FF3DDC97"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Text="已取消"
-                                                       IsVisible="{Binding Cancelled}"
-                                                       FontSize="10"
-                                                       Foreground="#FFF5A524"
-                                                       VerticalAlignment="Center" />
+                                            <!--
+                                              不再显示「缓存 / 已取消」状态徽标：历史是「说过的话」清单，
+                                              不是调用流水账。缓存命中与否只看右下角的本次计费即可。
+                                            -->
                                             <TextBlock Text="{Binding VoiceDisplayName}"
                                                        FontSize="11"
                                                        Foreground="#5AFFFFFF"
