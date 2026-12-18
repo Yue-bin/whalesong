@@ -41,7 +41,8 @@ jobs:
           Write-Host "发版 tag: $tag"
           ./tools/extract-release-notes.ps1 -Version $tag -OutputPath release-notes.md
 
-      # 两种包都发：带运行时的用户拿单文件，已装 .NET 10 桌面运行时的用户拿小包
+      # 两种 zip 都发：带运行时的用户拿单文件，已装 .NET 10 运行时的用户拿小包；
+      # 另外再出一个 NSIS 安装器（包装的就是上面的 framework-dependent 小构建）。
       - name: 发布 self-contained 单文件
         run: >
           dotnet publish src/WhaleSong/WhaleSong.csproj
@@ -75,11 +76,25 @@ jobs:
           Compress-Archive -Path publish/frameworkdependent/* -DestinationPath "WhaleSong-$tag-win-x64-frameworkdependent.zip"
           Get-ChildItem *.zip | ForEach-Object { Write-Host "$($_.Name)  $([math]::Round($_.Length/1MB,1)) MB" }
 
+      # windows-latest 现在是 Windows 2025，actions/runner-images 的测试在 2025 上跳过了 NSIS，
+      # 不能指望预装。Chocolatey 的 nsis 包目前是 3.13.0（与官方最新一致）。
+      - name: 安装 NSIS
+        shell: pwsh
+        run: choco install nsis -y --no-progress
+
+      - name: 构建 NSIS 安装包
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { $env:GITHUB_REF_NAME }
+          ./tools/build-installer.ps1 -Version $tag -PublishDir publish/frameworkdependent -OutputPath "WhaleSong-$tag-win-x64-setup.exe"
+          Write-Host "安装包  $([math]::Round((Get-Item "WhaleSong-$tag-win-x64-setup.exe").Length/1MB,1)) MB"
+
       - name: 创建 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           body_path: release-notes.md
           files: |
+            WhaleSong-*-win-x64-setup.exe
             WhaleSong-*-selfcontained.zip
             WhaleSong-*-frameworkdependent.zip

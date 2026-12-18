@@ -16,6 +16,7 @@ obj/
 publish/
 artifacts/
 *.zip
+WhaleSong-*-win-x64-setup.exe
 release-notes.md
 
 # 本地缓存与密钥（务必不要提交）
